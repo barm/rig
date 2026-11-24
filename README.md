@@ -5,15 +5,19 @@ speed, the Dock, apps and their config files — in [Pkl](https://pkl-lang.org),
 would change and then applies it, Terraform-style.
 
 ```sh
-rig plan  machines/studio.pkl     # what would change, and the follow-up steps (restart Dock, ...)
-rig apply machines/studio.pkl     # converge this Mac to the config
-rig adopt machines/studio.pkl     # manage what already matches, without changing it
+rig init                          # create ~/.config/rig/machine.pkl
+rig plan                          # what would change, and the follow-up steps (restart Dock, ...)
+rig apply                         # converge this Mac to the config
+rig adopt                         # manage what already matches, without changing it
 rig status                        # what rig manages here
 rig capture start                 # snapshot preferences, change something in System Settings, then:
 rig capture diff                  # print the Pkl for what changed
 ```
 
-See [examples/studio.pkl](examples/studio.pkl) for a config. Removing a resource from your config undoes it on the
+The config is the argument if given, else `$RIG_CONFIG`, else `~/.config/rig`. In a directory, rig uses
+`machines/<hostname>.pkl` if there is one, else `machine.pkl`, so one repo can hold every Mac (a machine file can
+`amends "../machine.pkl"` to share a base). rig carries its Pkl library and configs import it as
+`modulepath:/rig/...`. See [examples/studio.pkl](examples/studio.pkl) for a fuller config. Removing a resource from your config undoes it on the
 next apply: preferences go back to their earlier value, files rig created are deleted and files it replaced are
 restored from backup.
 

@@ -19,18 +19,20 @@ struct Cli {
 enum Cmd {
     /// Show what applying CONFIG would change (runs each command resource's check).
     Plan {
-        /// A machine .pkl file, or an IR .json file.
-        config: PathBuf,
+        /// A machine .pkl file, an IR .json file, or a config directory. Default: $RIG_CONFIG, else ~/.config/rig.
+        config: Option<PathBuf>,
     },
     /// Converge this Mac to CONFIG.
     Apply {
-        config: PathBuf,
+        config: Option<PathBuf>,
         /// Do not ask for confirmation.
         #[arg(long, short)]
         yes: bool,
     },
     /// Start managing everything in CONFIG that already matches, without changing it.
-    Adopt { config: PathBuf },
+    Adopt { config: Option<PathBuf> },
+    /// Create a starter config in DIR (default: ~/.config/rig).
+    Init { dir: Option<PathBuf> },
     /// List the resources rig manages on this Mac.
     Status,
     /// Find preference keys: `capture start`, change settings in System Settings, then `capture diff`.
@@ -62,7 +64,7 @@ fn run(cli: Cli) -> Result<()> {
     let env = Env::from_environment().map_err(|e| anyhow!(e))?;
     match cli.command {
         Cmd::Plan { config } => {
-            let plan = rig_engine::plan(&load(&config)?, &env).map_err(|e| anyhow!(e))?;
+            let plan = rig_engine::plan(&load(config, &env)?, &env).map_err(|e| anyhow!(e))?;
             if plan.is_empty() {
                 println!("No changes. {} resources match.", plan.unchanged);
             } else {
@@ -70,7 +72,7 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Cmd::Apply { config, yes } => {
-            let plan = rig_engine::plan(&load(&config)?, &env).map_err(|e| anyhow!(e))?;
+            let plan = rig_engine::plan(&load(config, &env)?, &env).map_err(|e| anyhow!(e))?;
             if plan.is_empty() {
                 println!("No changes. {} resources match.", plan.unchanged);
                 return Ok(());
@@ -94,7 +96,7 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Cmd::Adopt { config } => {
-            let n = rig_engine::adopt(&load(&config)?, &env).map_err(|e| anyhow!(e))?;
+            let n = rig_engine::adopt(&load(config, &env)?, &env).map_err(|e| anyhow!(e))?;
             println!("Now managing {n} more resources. Removing them from the config will restore today's values.");
         }
         Cmd::Status => {
@@ -105,12 +107,84 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Cmd::Capture { step } => capture(step, &env)?,
+        Cmd::Init { dir } => init(dir.unwrap_or_else(|| default_config_dir(&env)))?,
     }
     Ok(())
 }
 
-fn load(path: &std::path::Path) -> Result<rig_model::Config> {
-    rig_eval::load(path).map_err(|e| anyhow!(e))
+fn load(config: Option<PathBuf>, env: &Env) -> Result<rig_model::Config> {
+    let path = resolve_config(config, env)?;
+    let module_path = rig_eval::install_library(&env.state_dir).map_err(|e| anyhow!(e))?;
+    rig_eval::load(&path, Some(&module_path)).map_err(|e| anyhow!(e))
+}
+
+fn default_config_dir(env: &Env) -> PathBuf {
+    env.home.join(".config/rig")
+}
+
+/// The config to use: the argument, else `$RIG_CONFIG`, else `~/.config/rig`. A directory means
+/// `machines/<hostname>.pkl` if it exists, else `machine.pkl`.
+fn resolve_config(config: Option<PathBuf>, env: &Env) -> Result<PathBuf> {
+    let given = config.or_else(|| std::env::var_os("RIG_CONFIG").map(PathBuf::from));
+    let path = given.clone().unwrap_or_else(|| default_config_dir(env));
+    if !path.is_dir() {
+        if path.exists() {
+            return Ok(path);
+        }
+        if given.is_some() {
+            bail!("{} does not exist", path.display());
+        }
+        bail!("no config found at {}. Run `rig init` to create one, or pass a config file.", path.display());
+    }
+    let host = hostname();
+    let candidates: Vec<PathBuf> =
+        host.iter().map(|h| path.join("machines").join(format!("{h}.pkl"))).chain(std::iter::once(path.join("machine.pkl"))).collect();
+    candidates.iter().find(|c| c.is_file()).cloned().ok_or_else(|| {
+        anyhow!("no machine config in {}; looked for {}", path.display(), candidates.iter().map(|c| c.display().to_string()).collect::<Vec<_>>().join(" and "))
+    })
+}
+
+/// This Mac's short host name, e.g. `mac-mini`.
+fn hostname() -> Option<String> {
+    let out = std::process::Command::new("/bin/hostname").arg("-s").output().ok()?;
+    let name = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (!name.is_empty()).then_some(name)
+}
+
+const STARTER: &str = r#"// This Mac's configuration. `rig plan` shows what would change; `rig apply` makes it so.
+// Removing something later and applying again puts the old value back.
+//
+// Settings with no module yet: `rig capture start`, change it in System Settings, then `rig capture diff`
+// prints the line to paste here.
+amends "modulepath:/rig/Machine.pkl"
+
+import "modulepath:/rig/Resource.pkl"
+import "modulepath:/rig/macos/dock.pkl"
+import "modulepath:/rig/macos/finder.pkl"
+import "modulepath:/rig/macos/input.pkl"
+import "modulepath:/rig/macos/keyboard.pkl"
+
+resources {
+  // new keyboard.Remap { keys { ["caps_lock"] = "left_control" } }
+  // new keyboard.Repeat { interval = 2; initialDelay = 15 }
+  // new input.Trackpad { speed = 2; tapToClick = true }
+  // new input.Mouse { speed = 1.5 }
+  // new dock.Dock { position = "left"; autohide = true; showRecents = false }
+  // new finder.Finder { showAllExtensions = true; showPathBar = true }
+  // new Resource.Defaults { domain = "com.apple.screencapture"; key = "location"; value = "~/Desktop" }
+}
+"#;
+
+fn init(dir: PathBuf) -> Result<()> {
+    let file = dir.join("machine.pkl");
+    if file.exists() {
+        bail!("{} already exists", file.display());
+    }
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(&file, STARTER)?;
+    println!("Created {}. Uncomment what you want, then run `rig plan`.", file.display());
+    println!("For different Macs, add machines/<hostname>.pkl; this one is {}.", hostname().unwrap_or_else(|| "unknown".into()));
+    Ok(())
 }
 
 fn confirm(question: &str) -> Result<bool> {

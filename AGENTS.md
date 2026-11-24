@@ -4,7 +4,8 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
 
 - `src/main.rs` CLI glue (`rig plan`, `rig apply`, `rig capture`); keep logic in crates
 - `crates/` one job each, with their own tests (new self-contained functionality gets its own crate):
-  `rig-model` (IR types, preference `Value`, parsing), `rig-eval` (runs `pkl eval`, `RIG_PKL` overrides the binary),
+  `rig-model` (IR types, preference `Value`, parsing), `rig-eval` (runs `pkl eval`, `RIG_PKL` overrides the binary; embeds `pkl/` as `LIBRARY`, unpacked to
+  `<state>/pkl` and passed as `--module-path`, so new pkl/ files must be added to `LIBRARY`),
   `rig-prefs` (CFPreferences read/write/list; all `unsafe` FFI there), `rig-engine` (providers, plan, apply, ledger, effects)
 - `pkl/` the Pkl library users import: `Resource.pkl` (base classes and built-in actions), `Machine.pkl` (flattens
   composites into the IR), `macos/*.pkl` composites. Composites must lower to built-in actions; no new Rust for
