@@ -5,7 +5,7 @@ import "../Resource.pkl"
 
 class Trackpad extends Resource.Composite {
   /// Tracking speed, 0 to 3 (the System Settings slider).
-  speed: Float(isBetween(0, 3))?
+  speed: Number(isBetween(0, 3))?
 
   /// Tap to click.
   tapToClick: Boolean?
@@ -20,7 +20,7 @@ class Trackpad extends Resource.Composite {
 
   children = new Listing {
     when (speed != null) {
-      new Resource.Defaults { domain = "NSGlobalDomain"; key = "com.apple.trackpad.scaling"; value = speed }
+      new Resource.Defaults { domain = "NSGlobalDomain"; key = "com.apple.trackpad.scaling"; value = speed.toFloat() }
     }
     when (tapToClick != null) {
       new Resource.Defaults { domain = "com.apple.AppleMultitouchTrackpad"; key = "Clicking"; value = tapToClick }
@@ -48,13 +48,13 @@ class Trackpad extends Resource.Composite {
 
 class Mouse extends Resource.Composite {
   /// Tracking speed, 0 to 3.
-  speed: Float(isBetween(0, 3))?
+  speed: Number(isBetween(0, 3))?
 
   effects = new Listing { "activate-settings" }
 
   children = new Listing {
     when (speed != null) {
-      new Resource.Defaults { domain = "NSGlobalDomain"; key = "com.apple.mouse.scaling"; value = speed }
+      new Resource.Defaults { domain = "NSGlobalDomain"; key = "com.apple.mouse.scaling"; value = speed.toFloat() }
     }
   }
 }

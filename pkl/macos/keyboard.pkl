@@ -7,7 +7,7 @@ import "../Resource.pkl"
 typealias Key = "caps_lock"|"escape"|"left_control"|"left_shift"|"left_option"|"left_command"|"right_control"|"right_shift"|"right_option"|"right_command"
 
 /// HID usage IDs on the keyboard usage page (0x07).
-local usage: Mapping<Key, Int> = new {
+const local usage: Mapping<Key, Int> = new {
   ["caps_lock"] = 0x39
   ["escape"] = 0x29
   ["left_control"] = 0xE0
@@ -20,7 +20,7 @@ local usage: Mapping<Key, Int> = new {
   ["right_command"] = 0xE7
 }
 
-local function hidCode(k: Key): Int = 0x700000000 + usage[k]
+const local function hidCode(k: Key): Int = 0x700000000 + usage[k]
 
 /// Remaps keys on every keyboard, e.g. `keys { ["caps_lock"] = "left_control" }`.
 ///

@@ -37,7 +37,7 @@ class Dock extends Resource.Composite {
   }
 }
 
-local function pref(k: String, v: Any): Resource.Defaults = new {
+const local function pref(k: String, v: Any): Resource.Defaults = new {
   domain = "com.apple.dock"
   key = k
   value = v
