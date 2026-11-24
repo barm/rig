@@ -1,0 +1,14 @@
+/// rig's Pkl library. Config repos depend on it, e.g. in their PklProject:
+///
+///   dependencies { ["rig"] = import("../rig/pkl/PklProject") }   // local checkout
+///
+/// and then `import "@rig/macos/input.pkl"`.
+amends "pkl:Project"
+
+package {
+  name = "rig"
+  baseUri = "package://github.com/barm/rig/rig"
+  version = "0.1.0"
+  packageZipUrl = "https://github.com/barm/rig/releases/download/rig@\(version)/rig@\(version).zip"
+  description = "Declarative configuration for Macs: rig's built-in actions and macOS library."
+}

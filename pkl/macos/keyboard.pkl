@@ -1,0 +1,88 @@
+/// Keyboard: key remapping and key repeat.
+module rig.macos.keyboard
+
+import "../Resource.pkl"
+
+/// Keys that can be remapped.
+typealias Key = "caps_lock"|"escape"|"left_control"|"left_shift"|"left_option"|"left_command"|"right_control"|"right_shift"|"right_option"|"right_command"
+
+/// HID usage IDs on the keyboard usage page (0x07).
+local usage: Mapping<Key, Int> = new {
+  ["caps_lock"] = 0x39
+  ["escape"] = 0x29
+  ["left_control"] = 0xE0
+  ["left_shift"] = 0xE1
+  ["left_option"] = 0xE2
+  ["left_command"] = 0xE3
+  ["right_control"] = 0xE4
+  ["right_shift"] = 0xE5
+  ["right_option"] = 0xE6
+  ["right_command"] = 0xE7
+}
+
+local function hidCode(k: Key): Int = 0x700000000 + usage[k]
+
+/// Remaps keys on every keyboard, e.g. `keys { ["caps_lock"] = "left_control" }`.
+///
+/// Applied now with `hidutil`, and again at every login by a LaunchAgent. Use one `Remap` per machine: each
+/// replaces the whole mapping.
+class Remap extends Resource.Composite {
+  keys: Mapping<Key, Key>
+
+  hidden mappingJson: String = new JsonRenderer { indent = "" }.renderValue(new Dynamic {
+    UserKeyMapping = new Listing {
+      for (from, to in keys) {
+        new Dynamic {
+          HIDKeyboardModifierMappingSrc = hidCode(from)
+          HIDKeyboardModifierMappingDst = hidCode(to)
+        }
+      }
+    }
+  })
+
+  /// `hidutil property --get` prints each mapping as `{ HIDKeyboardModifierMappingDst = n; ...Src = m; }`.
+  hidden checkScript: String =
+    let (got = "hidutil property --get UserKeyMapping | tr -d ' \\n\\t'")
+      keys.toMap().entries
+        .map((e) -> "\(got) | grep -q 'HIDKeyboardModifierMappingDst=\(hidCode(e.value));HIDKeyboardModifierMappingSrc=\(hidCode(e.key));'")
+        .join(" && ")
+
+  children = new Listing {
+    new Resource.File {
+      path = "~/Library/LaunchAgents/dev.rig.keyboard-remap.plist"
+      content = new PListRenderer {}.renderDocument(new Dynamic {
+        Label = "dev.rig.keyboard-remap"
+        ProgramArguments = new Listing { "/usr/bin/hidutil"; "property"; "--set"; mappingJson }
+        RunAtLoad = true
+      })
+    }
+    new Resource.Command {
+      name = "keyboard-remap"
+      check = checkScript
+      apply = "hidutil property --set '\(mappingJson)' >/dev/null"
+      undo = "hidutil property --set '{\"UserKeyMapping\":[]}' >/dev/null"
+    }
+  }
+}
+
+/// Key repeat speed. Apps pick up changes when they next launch; a logout applies them everywhere.
+class Repeat extends Resource.Composite {
+  /// Delay between repeats, in 15 ms units (System Settings' fastest is 2).
+  interval: Int(isBetween(1, 120))?
+
+  /// Delay before repeating starts, in 15 ms units (System Settings' shortest is 15).
+  initialDelay: Int(isBetween(10, 120))?
+
+  /// Holding a key shows accented characters instead of repeating.
+  pressAndHoldAccents: Boolean?
+
+  effects = new Listing { "logout" }
+
+  children = new Listing {
+    when (interval != null) { new Resource.Defaults { domain = "NSGlobalDomain"; key = "KeyRepeat"; value = interval } }
+    when (initialDelay != null) { new Resource.Defaults { domain = "NSGlobalDomain"; key = "InitialKeyRepeat"; value = initialDelay } }
+    when (pressAndHoldAccents != null) {
+      new Resource.Defaults { domain = "NSGlobalDomain"; key = "ApplePressAndHoldEnabled"; value = pressAndHoldAccents }
+    }
+  }
+}

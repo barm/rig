@@ -1,0 +1,8 @@
+[package]
+name = "rig-eval"
+version = "0.1.0"
+edition = "2024"
+description = "Evaluates Pkl machine configs into rig's IR"
+
+[dependencies]
+rig-model = { path = "../rig-model" }

@@ -1,0 +1,44 @@
+/// The Dock. Unset properties are left alone. The Dock restarts after a change.
+module rig.macos.dock
+
+import "../Resource.pkl"
+
+class Dock extends Resource.Composite {
+  position: ("left"|"bottom"|"right")?
+  autohide: Boolean?
+
+  /// Icon size in points.
+  tileSize: Int(isBetween(16, 128))?
+
+  magnification: Boolean?
+
+  /// Magnified icon size in points.
+  largeSize: Int(isBetween(16, 128))?
+
+  /// Show suggested and recent apps.
+  showRecents: Boolean?
+
+  minimizeEffect: ("genie"|"scale"|"suck")?
+
+  /// Minimize windows into their app's icon.
+  minimizeToApplication: Boolean?
+
+  effects = new Listing { "restart:Dock" }
+
+  children = new Listing {
+    when (position != null) { pref("orientation", position) }
+    when (autohide != null) { pref("autohide", autohide) }
+    when (tileSize != null) { pref("tilesize", tileSize) }
+    when (magnification != null) { pref("magnification", magnification) }
+    when (largeSize != null) { pref("largesize", largeSize) }
+    when (showRecents != null) { pref("show-recents", showRecents) }
+    when (minimizeEffect != null) { pref("mineffect", minimizeEffect) }
+    when (minimizeToApplication != null) { pref("minimize-to-application", minimizeToApplication) }
+  }
+}
+
+local function pref(k: String, v: Any): Resource.Defaults = new {
+  domain = "com.apple.dock"
+  key = k
+  value = v
+}

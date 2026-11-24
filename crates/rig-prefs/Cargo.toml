@@ -1,0 +1,12 @@
+[package]
+name = "rig-prefs"
+version = "0.1.0"
+edition = "2024"
+description = "Read and write macOS preferences through CFPreferences"
+
+[dependencies]
+rig-model = { path = "../rig-model" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+core-foundation-sys = "0.8.7"

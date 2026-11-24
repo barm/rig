@@ -1,0 +1,35 @@
+/// A machine config. Amend this module, list [resources], and `pkl eval` prints rig's IR.
+///
+/// ```
+/// amends "@rig/Machine.pkl"
+/// import "@rig/macos/dock.pkl"
+///
+/// resources {
+///   new dock.Dock { position = "left"; autohide = true }
+/// }
+/// ```
+open module rig.Machine
+
+import "Resource.pkl"
+
+/// Everything this Mac should have.
+resources: Listing<Resource.Resource>
+
+/// Replaces composites with their children, passing their effects and dependencies down.
+local function flatten(r: Resource.Resource, inheritedEffects: List<String>, inheritedDeps: List<String>): List<Resource.Action> =
+  if (r is Resource.Composite)
+    r.children.toList().flatMap((c) ->
+      flatten(c, inheritedEffects + r.effects.toList(), inheritedDeps + r.dependsOn.toList())
+    )
+  else
+    List((r as Resource.Action) {
+      effects { ...inheritedEffects }
+      dependsOn { ...inheritedDeps }
+    })
+
+output {
+  renderer = new JsonRenderer {}
+  value = new Dynamic {
+    resources = module.resources.toList().flatMap((r) -> flatten(r, List(), List()))
+  }
+}

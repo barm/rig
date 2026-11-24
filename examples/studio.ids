@@ -1,0 +1,17 @@
+file:~/Library/LaunchAgents/dev.rig.keyboard-remap.plist
+command:keyboard-remap
+defaults:NSGlobalDomain:KeyRepeat
+defaults:NSGlobalDomain:InitialKeyRepeat
+defaults:NSGlobalDomain:com.apple.trackpad.scaling
+defaults:com.apple.AppleMultitouchTrackpad:Clicking
+defaults:com.apple.driver.AppleBluetoothMultitouch.trackpad:Clicking
+defaults:currentHost:NSGlobalDomain:com.apple.mouse.tapBehavior
+defaults:NSGlobalDomain:com.apple.swipescrolldirection
+defaults:NSGlobalDomain:com.apple.mouse.scaling
+defaults:com.apple.dock:orientation
+defaults:com.apple.dock:autohide
+defaults:com.apple.dock:tilesize
+defaults:com.apple.dock:show-recents
+defaults:NSGlobalDomain:AppleShowAllExtensions
+defaults:com.apple.finder:ShowPathbar
+defaults:com.apple.screencapture:location

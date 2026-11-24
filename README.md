@@ -5,9 +5,17 @@ speed, the Dock, apps and their config files — in [Pkl](https://pkl-lang.org),
 would change and then applies it, Terraform-style.
 
 ```sh
-rig plan  machines/studio.pkl     # what would change, what needs root, follow-up steps
+rig plan  machines/studio.pkl     # what would change, and the follow-up steps (restart Dock, ...)
 rig apply machines/studio.pkl     # converge this Mac to the config
+rig adopt machines/studio.pkl     # manage what already matches, without changing it
+rig status                        # what rig manages here
+rig capture start                 # snapshot preferences, change something in System Settings, then:
+rig capture diff                  # print the Pkl for what changed
 ```
+
+See [examples/studio.pkl](examples/studio.pkl) for a config. Removing a resource from your config undoes it on the
+next apply: preferences go back to their earlier value, files rig created are deleted and files it replaced are
+restored from backup.
 
 `rig` is the program plus a standard library of Pkl modules. Your own configs live in a separate (private) repo
 that depends on it, so the tool can be shared without sharing your setup. See [docs/design.md](docs/design.md).

@@ -1,0 +1,91 @@
+/// Base classes and rig's built-in actions.
+///
+/// A machine config is a list of resources. Built-in actions ([Defaults], [File], [Symlink], [Command]) are what
+/// the engine applies; a [Composite] stands for other resources and is flattened before rig sees it.
+module rig.Resource
+
+/// A follow-up step, run once after apply if any resource asking for it changed.
+///
+/// - `restart:<Process>`: `killall` it so it rereads its preferences (Dock, Finder, SystemUIServer).
+/// - `activate-settings`: make input-device preferences take effect without logging out.
+/// - `logout`: tell the user to log out.
+typealias Effect = "activate-settings"|"logout"|String(startsWith("restart:"))
+
+abstract class Resource {
+  /// Follow-up steps to run once after apply if this resource (or, for a composite, any child) changed.
+  effects: Listing<Effect>
+
+  /// Ids of resources to apply first.
+  dependsOn: Listing<String>
+}
+
+/// A built-in action. Ids must be unique in a machine config; each kind derives one.
+abstract class Action extends Resource {
+  id: String
+}
+
+/// One preference key, as `defaults write` would set it.
+class Defaults extends Action {
+  fixed kind: "defaults" = "defaults"
+
+  /// `NSGlobalDomain` for global preferences.
+  domain: String
+  key: String
+
+  /// Boolean, Int, Float, String, or a Listing/Mapping of those. Use `1.0`, not `1`, for keys macOS stores as
+  /// floating point.
+  value: Any(this != null)
+
+  /// `defaults -currentHost`: preferences stored per machine (ByHost).
+  currentHost: Boolean = false
+
+  id = "defaults:\(if (currentHost) "currentHost:" else "")\(domain):\(key)"
+}
+
+/// A whole file with exactly this content. `~/` means the home directory. An existing file is backed up and
+/// put back when the resource is removed from the config.
+class File extends Action {
+  fixed kind: "file" = "file"
+  path: String
+  content: String
+
+  /// Octal permission bits, e.g. `"644"`.
+  mode: String(matches(Regex("[0-7]{3,4}")))?
+
+  id = "file:\(path)"
+}
+
+/// A symbolic link at [path] pointing to [target].
+class Symlink extends Action {
+  fixed kind: "symlink" = "symlink"
+  path: String
+  target: String
+  id = "symlink:\(path)"
+}
+
+/// Escape hatch for anything rig has no action for. Shown verbatim in every plan.
+class Command extends Action {
+  fixed kind: "command" = "command"
+
+  /// Names the command; part of its id.
+  name: String
+
+  /// Shell script that exits 0 when the work is already done. Runs during `rig plan`, so it must not change
+  /// anything.
+  check: String
+
+  /// Shell script that does the work. Afterwards [check] must pass.
+  apply: String
+
+  /// Shell script run when this resource is removed from the config.
+  undo: String?
+
+  id = "command:\(name)"
+}
+
+/// A resource made of other resources, e.g. a trackpad's settings or an app plus its config files.
+///
+/// Subclasses set [children]. Their [effects] and [dependsOn] apply to every child.
+abstract class Composite extends Resource {
+  hidden children: Listing<Resource>
+}

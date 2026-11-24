@@ -1,0 +1,9 @@
+[package]
+name = "rig-model"
+version = "0.1.0"
+edition = "2024"
+description = "rig's resource IR: built-in action types and preference values"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }

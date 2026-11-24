@@ -1,0 +1,240 @@
+//! Reading, applying and undoing each built-in action.
+
+use crate::Env;
+use crate::ledger::Prior;
+use rig_model::{Action, Value};
+use rig_prefs::Scope;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// What is on the machine now, for one resource.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Observed {
+    Pref(Option<Value>),
+    File(FileState),
+    Link(LinkState),
+    /// Whether the command's `check` passed.
+    Check(bool),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileState {
+    Missing,
+    /// `content_matches`, current mode bits.
+    Present {
+        content_matches: bool,
+        mode: u32,
+    },
+    NotAFile,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum LinkState {
+    Missing,
+    Link(String),
+    NotALink,
+}
+
+pub fn observe(action: &Action, env: &Env) -> Result<Observed, String> {
+    Ok(match action {
+        Action::Defaults { domain, key, current_host, .. } => Observed::Pref(rig_prefs::read(domain, key, Scope { current_host: *current_host })),
+        Action::File { path, content, .. } => {
+            let p = env.expand(path);
+            Observed::File(match std::fs::symlink_metadata(&p) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => FileState::Missing,
+                Err(e) => return Err(format!("{}: {e}", p.display())),
+                Ok(m) if !m.is_file() => FileState::NotAFile,
+                Ok(m) => {
+                    let current = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                    FileState::Present { content_matches: current == content.as_bytes(), mode: m.permissions().mode() & 0o7777 }
+                }
+            })
+        }
+        Action::Symlink { path, .. } => {
+            let p = env.expand(path);
+            Observed::Link(match std::fs::symlink_metadata(&p) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => LinkState::Missing,
+                Err(e) => return Err(format!("{}: {e}", p.display())),
+                Ok(m) if m.file_type().is_symlink() => {
+                    LinkState::Link(std::fs::read_link(&p).map_err(|e| format!("{}: {e}", p.display()))?.to_string_lossy().into_owned())
+                }
+                Ok(_) => LinkState::NotALink,
+            })
+        }
+        Action::Command { check, .. } => Observed::Check(run_shell(check, env, true)?),
+    })
+}
+
+/// `Some(description)` if the action needs applying, `None` if the machine already matches.
+pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<String>, String> {
+    Ok(match (action, observed) {
+        (Action::Defaults { value, .. }, Observed::Pref(current)) => match current {
+            Some(c) if c.matches(value) => None,
+            Some(c) => Some(format!("{c} → {value}")),
+            None => Some(format!("(unset) → {value}")),
+        },
+        (Action::File { path, mode, .. }, Observed::File(state)) => {
+            let want_mode = parse_mode(mode.as_deref())?;
+            match state {
+                FileState::Missing => Some("create".into()),
+                FileState::NotAFile => return Err(format!("{} exists and is not a regular file", env.expand(path).display())),
+                FileState::Present { content_matches: false, .. } => Some("replace contents (original backed up)".into()),
+                FileState::Present { mode: m, .. } if want_mode.is_some_and(|w| w != *m) => Some(format!("mode {m:o} → {:o}", want_mode.unwrap())),
+                FileState::Present { .. } => None,
+            }
+        }
+        (Action::Symlink { path, target }, Observed::Link(state)) => {
+            let target = env.expand(target).to_string_lossy().into_owned();
+            match state {
+                LinkState::Link(t) if *t == target => None,
+                LinkState::Link(t) => Some(format!("{t} → {target}")),
+                LinkState::Missing => Some(format!("link → {target}")),
+                LinkState::NotALink => return Err(format!("{} exists and is not a symlink; move it away first", env.expand(path).display())),
+            }
+        }
+        (Action::Command { apply, .. }, Observed::Check(passed)) => (!passed).then(|| format!("run: {apply}")),
+        _ => return Err("internal error: observation does not match the action".into()),
+    })
+}
+
+/// Applies the action and returns the prior state for the ledger (callers keep an existing prior instead).
+pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Result<Prior, String> {
+    match (action, observed) {
+        (Action::Defaults { domain, key, value, current_host }, Observed::Pref(current)) => {
+            rig_prefs::write(domain, key, Some(value), Scope { current_host: *current_host })?;
+            Ok(Prior::Value { value: current.clone() })
+        }
+        (Action::File { path, content, mode }, Observed::File(state)) => {
+            let p = env.expand(path);
+            let backup = match state {
+                FileState::Present { content_matches: false, .. } => Some(backup(&p, id, env)?),
+                _ => None,
+            };
+            if let Some(dir) = p.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            let tmp = p.with_file_name(format!(".{}.rig-tmp", p.file_name().unwrap_or_default().to_string_lossy()));
+            std::fs::write(&tmp, content).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            if let Some(m) = parse_mode(mode.as_deref())? {
+                std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(m)).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            }
+            std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let created = matches!(state, FileState::Missing);
+            Ok(Prior::File { backup: if created { None } else { backup } })
+        }
+        (Action::Symlink { path, target }, Observed::Link(state)) => {
+            let p = env.expand(path);
+            if let Some(dir) = p.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            let old = match state {
+                LinkState::Link(t) => {
+                    std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                    Some(t.clone())
+                }
+                _ => None,
+            };
+            std::os::unix::fs::symlink(env.expand(target), &p).map_err(|e| format!("{}: {e}", p.display()))?;
+            Ok(Prior::Link { target: old })
+        }
+        (Action::Command { apply, check, .. }, _) => {
+            if !run_shell(apply, env, false)? {
+                return Err(format!("command failed: {apply}"));
+            }
+            if !run_shell(check, env, true)? {
+                return Err(format!("`{apply}` ran, but its check still fails: {check}"));
+            }
+            Ok(Prior::Nothing)
+        }
+        _ => Err("internal error: observation does not match the action".into()),
+    }
+}
+
+/// Describes what removing a managed resource will do.
+pub fn describe_removal(action: &Action, prior: &Prior, env: &Env) -> String {
+    match (action, prior) {
+        (Action::Defaults { .. }, Prior::Value { value: Some(v) }) => format!("restore {v}"),
+        (Action::Defaults { .. }, Prior::Value { value: None }) => "delete key (was unset)".into(),
+        (Action::File { .. }, Prior::File { backup: Some(_) }) => "restore the original file".into(),
+        (Action::File { path, content, .. }, Prior::File { backup: None }) => {
+            if std::fs::read(env.expand(path)).is_ok_and(|c| c == content.as_bytes()) {
+                "delete (rig created it)".into()
+            } else {
+                "leave (changed since rig wrote it)".into()
+            }
+        }
+        (Action::Symlink { .. }, Prior::Link { target: Some(t) }) => format!("point back at {t}"),
+        (Action::Symlink { .. }, Prior::Link { target: None }) => "delete link (rig created it)".into(),
+        (Action::Command { undo: Some(u), .. }, _) => format!("run: {u}"),
+        (Action::Command { undo: None, .. }, _) => "stop managing (no undo)".into(),
+        _ => "stop managing".into(),
+    }
+}
+
+/// Undoes a resource that left the config.
+pub fn remove(action: &Action, prior: &Prior, env: &Env) -> Result<(), String> {
+    match (action, prior) {
+        (Action::Defaults { domain, key, current_host, .. }, Prior::Value { value }) => {
+            rig_prefs::write(domain, key, value.as_ref(), Scope { current_host: *current_host })
+        }
+        (Action::File { path, .. }, Prior::File { backup: Some(b) }) => {
+            let p = env.expand(path);
+            std::fs::rename(b, &p).or_else(|_| std::fs::copy(b, &p).map(|_| ())).map_err(|e| format!("restoring {}: {e}", p.display()))
+        }
+        (Action::File { path, content, .. }, Prior::File { backup: None }) => {
+            let p = env.expand(path);
+            match std::fs::read(&p) {
+                Ok(c) if c == content.as_bytes() => std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display())),
+                _ => Ok(()),
+            }
+        }
+        (Action::Symlink { path, target }, Prior::Link { target: old }) => {
+            let p = env.expand(path);
+            let ours = env.expand(target);
+            match std::fs::read_link(&p) {
+                Ok(t) if t == ours => {
+                    std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                    match old {
+                        Some(o) => std::os::unix::fs::symlink(o, &p).map_err(|e| format!("{}: {e}", p.display())),
+                        None => Ok(()),
+                    }
+                }
+                _ => Ok(()),
+            }
+        }
+        (Action::Command { undo: Some(u), .. }, _) => {
+            if run_shell(u, env, false)? {
+                Ok(())
+            } else {
+                Err(format!("undo failed: {u}"))
+            }
+        }
+        _ => Ok(()),
+    }
+}
+
+fn parse_mode(mode: Option<&str>) -> Result<Option<u32>, String> {
+    mode.map(|m| u32::from_str_radix(m, 8).ok().filter(|m| *m <= 0o7777).ok_or_else(|| format!("invalid file mode {m:?} (expected octal like \"644\")")))
+        .transpose()
+}
+
+fn backup(path: &Path, id: &str, env: &Env) -> Result<PathBuf, String> {
+    let dir = env.state_dir.join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let dest = dir.join(format!("{secs}-{safe}"));
+    std::fs::copy(path, &dest).map_err(|e| format!("backing up {}: {e}", path.display()))?;
+    Ok(dest)
+}
+
+/// Runs `sh -c script`; returns whether it exited 0. A check's output is hidden; an apply's is shown.
+pub fn run_shell(script: &str, env: &Env, quiet: bool) -> Result<bool, String> {
+    let mut cmd = Command::new("/bin/sh");
+    cmd.arg("-c").arg(script).env("HOME", &env.home);
+    if quiet {
+        cmd.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    }
+    cmd.status().map(|s| s.success()).map_err(|e| format!("could not run /bin/sh: {e}"))
+}

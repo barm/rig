@@ -1,0 +1,29 @@
+// An example machine config. A real one lives in your own (private) repo and imports "@rig/..." through its
+// PklProject; this one uses relative paths so it runs from a checkout of rig.
+amends "../pkl/Machine.pkl"
+
+import "../pkl/Resource.pkl"
+import "../pkl/macos/dock.pkl"
+import "../pkl/macos/finder.pkl"
+import "../pkl/macos/input.pkl"
+import "../pkl/macos/keyboard.pkl"
+
+resources {
+  new keyboard.Remap { keys { ["caps_lock"] = "left_control" } }
+  new keyboard.Repeat { interval = 2; initialDelay = 15 }
+
+  new input.Trackpad { speed = 2.5; tapToClick = true; naturalScrolling = true }
+  new input.Mouse { speed = 1.5 }
+
+  new dock.Dock {
+    position = "left"
+    autohide = true
+    tileSize = 40
+    showRecents = false
+  }
+
+  new finder.Finder { showAllExtensions = true; showPathBar = true }
+
+  // Anything without a module yet: a raw preference.
+  new Resource.Defaults { domain = "com.apple.screencapture"; key = "location"; value = "~/Desktop/Screenshots" }
+}

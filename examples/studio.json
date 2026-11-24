@@ -1,0 +1,143 @@
+{
+  "resources": [
+    {
+      "kind": "file",
+      "id": "file:~/Library/LaunchAgents/dev.rig.keyboard-remap.plist",
+      "path": "~/Library/LaunchAgents/dev.rig.keyboard-remap.plist",
+      "content": "<plist/>\n",
+      "mode": null,
+      "effects": [],
+      "dependsOn": []
+    },
+    {
+      "kind": "command",
+      "id": "command:keyboard-remap",
+      "name": "keyboard-remap",
+      "check": "hidutil property --get UserKeyMapping | tr -d ' \\n\\t' | grep -q 'HIDKeyboardModifierMappingDst=30064771296;HIDKeyboardModifierMappingSrc=30064771129;'",
+      "apply": "hidutil property --set '{\"UserKeyMapping\":[{\"HIDKeyboardModifierMappingSrc\":30064771129,\"HIDKeyboardModifierMappingDst\":30064771296}]}' >/dev/null",
+      "undo": "hidutil property --set '{\"UserKeyMapping\":[]}' >/dev/null",
+      "effects": [],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:NSGlobalDomain:KeyRepeat",
+      "domain": "NSGlobalDomain",
+      "key": "KeyRepeat",
+      "value": 2,
+      "currentHost": false,
+      "effects": [
+        "logout"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:NSGlobalDomain:InitialKeyRepeat",
+      "domain": "NSGlobalDomain",
+      "key": "InitialKeyRepeat",
+      "value": 15,
+      "currentHost": false,
+      "effects": [
+        "logout"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:NSGlobalDomain:com.apple.trackpad.scaling",
+      "domain": "NSGlobalDomain",
+      "key": "com.apple.trackpad.scaling",
+      "value": 2.5,
+      "currentHost": false,
+      "effects": [
+        "activate-settings"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:com.apple.AppleMultitouchTrackpad:Clicking",
+      "domain": "com.apple.AppleMultitouchTrackpad",
+      "key": "Clicking",
+      "value": true,
+      "currentHost": false,
+      "effects": [
+        "activate-settings"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:currentHost:NSGlobalDomain:com.apple.mouse.tapBehavior",
+      "domain": "NSGlobalDomain",
+      "key": "com.apple.mouse.tapBehavior",
+      "value": 1,
+      "currentHost": true,
+      "effects": [
+        "activate-settings"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:NSGlobalDomain:com.apple.mouse.scaling",
+      "domain": "NSGlobalDomain",
+      "key": "com.apple.mouse.scaling",
+      "value": 1.5,
+      "currentHost": false,
+      "effects": [
+        "activate-settings"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:com.apple.dock:orientation",
+      "domain": "com.apple.dock",
+      "key": "orientation",
+      "value": "left",
+      "currentHost": false,
+      "effects": [
+        "restart:Dock"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:com.apple.dock:autohide",
+      "domain": "com.apple.dock",
+      "key": "autohide",
+      "value": true,
+      "currentHost": false,
+      "effects": [
+        "restart:Dock"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:com.apple.dock:tilesize",
+      "domain": "com.apple.dock",
+      "key": "tilesize",
+      "value": 40,
+      "currentHost": false,
+      "effects": [
+        "restart:Dock"
+      ],
+      "dependsOn": []
+    },
+    {
+      "kind": "defaults",
+      "id": "defaults:com.apple.dock:show-recents",
+      "domain": "com.apple.dock",
+      "key": "show-recents",
+      "value": false,
+      "currentHost": false,
+      "effects": [
+        "restart:Dock"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+/// Finder. Unset properties are left alone. Finder restarts after a change.
+module rig.macos.finder
+
+import "../Resource.pkl"
+
+class Finder extends Resource.Composite {
+  /// Show all filename extensions (a global setting).
+  showAllExtensions: Boolean?
+  showHiddenFiles: Boolean?
+  showPathBar: Boolean?
+  showStatusBar: Boolean?
+
+  /// Search the current folder by default instead of the whole Mac.
+  searchCurrentFolder: Boolean?
+
+  effects = new Listing { "restart:Finder" }
+
+  children = new Listing {
+    when (showAllExtensions != null) {
+      new Resource.Defaults { domain = "NSGlobalDomain"; key = "AppleShowAllExtensions"; value = showAllExtensions }
+    }
+    when (showHiddenFiles != null) { pref("AppleShowAllFiles", showHiddenFiles) }
+    when (showPathBar != null) { pref("ShowPathbar", showPathBar) }
+    when (showStatusBar != null) { pref("ShowStatusBar", showStatusBar) }
+    when (searchCurrentFolder != null) { pref("FXDefaultSearchScope", if (searchCurrentFolder) "SCcf" else "SCev") }
+  }
+}
+
+local function pref(k: String, v: Any): Resource.Defaults = new {
+  domain = "com.apple.finder"
+  key = k
+  value = v
+}

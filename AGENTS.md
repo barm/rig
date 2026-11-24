@@ -9,7 +9,8 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
 - `pkl/` the Pkl library users import: `Resource.pkl` (base classes and built-in actions), `Machine.pkl` (flattens
   composites into the IR), `macos/*.pkl` composites. Composites must lower to built-in actions; no new Rust for
   a setting that is just preference writes
-- `examples/` sample machine config and an IR fixture
+- `examples/` sample machine config (`studio.pkl`), the ids it must flatten to (`studio.ids`, checked by a rig-eval test
+  when `pkl` or `$RIG_TEST_PKL` exists, skipped otherwise) and a hand-written IR (`studio.json`, usable with `rig plan`)
 
 Tests must not change real user settings: preference tests use a throwaway domain (`dev.rig.test.*`) and delete it;
 engine tests use temp dirs and `RIG_STATE_DIR`. `cargo fmt` touched files before committing. Land changes via PRs off main.
