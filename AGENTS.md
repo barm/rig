@@ -1,0 +1,15 @@
+# rig agent guide
+
+Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, apply, ledger). Design: `docs/design.md`.
+
+- `src/main.rs` CLI glue (`rig plan`, `rig apply`, `rig capture`); keep logic in crates
+- `crates/` one job each, with their own tests (new self-contained functionality gets its own crate):
+  `rig-model` (IR types, preference `Value`, parsing), `rig-eval` (runs `pkl eval`, `RIG_PKL` overrides the binary),
+  `rig-prefs` (CFPreferences read/write/list; all `unsafe` FFI there), `rig-engine` (providers, plan, apply, ledger, effects)
+- `pkl/` the Pkl library users import: `Resource.pkl` (base classes and built-in actions), `Machine.pkl` (flattens
+  composites into the IR), `macos/*.pkl` composites. Composites must lower to built-in actions; no new Rust for
+  a setting that is just preference writes
+- `examples/` sample machine config and an IR fixture
+
+Tests must not change real user settings: preference tests use a throwaway domain (`dev.rig.test.*`) and delete it;
+engine tests use temp dirs and `RIG_STATE_DIR`. `cargo fmt` touched files before committing. Land changes via PRs off main.
