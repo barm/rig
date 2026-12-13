@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/rig-model", "crates/rig-eval", "crates/rig-prefs", "crates/rig-engine"]
+members = ["crates/rig-model", "crates/rig-eval", "crates/rig-prefs", "crates/rig-apps", "crates/rig-engine"]
 
 [package]
 name = "rig"

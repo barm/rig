@@ -29,6 +29,8 @@ pub enum Prior {
     File { backup: Option<PathBuf> },
     /// A symlink: `None` if rig created it, else the link's previous target.
     Link { target: Option<String> },
+    /// An app: whether it was installed before rig managed it (then removal leaves it).
+    App { preexisting: bool },
     /// Commands keep nothing; removal runs their `undo`.
     Nothing,
 }

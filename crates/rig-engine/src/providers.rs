@@ -2,7 +2,7 @@
 
 use crate::Env;
 use crate::ledger::Prior;
-use rig_model::{Action, Value};
+use rig_model::{Action, Updates, Value};
 use rig_prefs::Scope;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,8 @@ pub enum Observed {
     Pref(Option<Value>),
     File(FileState),
     Link(LinkState),
+    /// The app bundle at the action's path, if any.
+    App(Option<rig_apps::Installed>),
     /// Whether the command's `check` passed.
     Check(bool),
 }
@@ -62,6 +64,7 @@ pub fn observe(action: &Action, env: &Env) -> Result<Observed, String> {
                 Ok(_) => LinkState::NotALink,
             })
         }
+        Action::App { path, .. } => Observed::App(rig_apps::inspect(&env.expand(path))?),
         Action::Command { check, .. } => Observed::Check(run_shell(check, env, true)?),
     })
 }
@@ -93,9 +96,45 @@ pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<St
                 LinkState::NotALink => return Err(format!("{} exists and is not a symlink; move it away first", env.expand(path).display())),
             }
         }
+        (Action::App { path, url, team_id, version, updates, .. }, Observed::App(installed)) => match installed {
+            None => Some(format!("install {version} from {url}")),
+            Some(i) if i.team_id.as_deref() != Some(team_id.as_str()) => {
+                return Err(format!(
+                    "{} is already there, signed by {}, not Team ID {team_id}; move it away first",
+                    env.expand(path).display(),
+                    i.team_id.as_deref().map(|t| format!("Team ID {t}")).unwrap_or_else(|| "no team".into())
+                ));
+            }
+            Some(_) if *updates == Updates::SelfUpdate => None,
+            Some(i) if i.version == *version => None,
+            Some(i) => Some(format!("version {} → {version} (old one to the Trash)", i.version)),
+        },
         (Action::Command { apply, .. }, Observed::Check(passed)) => (!passed).then(|| format!("run: {apply}")),
         _ => return Err("internal error: observation does not match the action".into()),
     })
+}
+
+/// Downloads, verifies and installs an app. Returns whether something was installed at the path before.
+fn install_app(id: &str, action: &Action, env: &Env) -> Result<bool, String> {
+    let Action::App { name, path, url, sha256, team_id, version, .. } = action else {
+        return Err("internal error: not an app".into());
+    };
+    let dest = env.expand(path);
+    let preexisting = std::fs::symlink_metadata(&dest).is_ok();
+    if preexisting && rig_apps::is_running(&dest) {
+        return Err(format!("{name} is running; quit it and apply again"));
+    }
+    let archive = rig_apps::fetch(url, sha256, &env.state_dir.join("downloads"))?;
+    let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    let unpacked = rig_apps::unpack(&archive, &env.state_dir.join("scratch").join(safe))?;
+    let app = rig_apps::find_app(&unpacked.root, name)?;
+    let found = rig_apps::inspect(&app)?.ok_or_else(|| format!("{} vanished", app.display()))?;
+    if found.version != *version {
+        return Err(format!("the download contains {name} {}, but the config says {version}", found.version));
+    }
+    rig_apps::verify(&app, team_id)?;
+    rig_apps::install(&app, &dest, &env.home)?;
+    Ok(preexisting)
 }
 
 /// Applies the action and returns the prior state for the ledger (callers keep an existing prior instead).
@@ -138,6 +177,10 @@ pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Resul
             std::os::unix::fs::symlink(env.expand(target), &p).map_err(|e| format!("{}: {e}", p.display()))?;
             Ok(Prior::Link { target: old })
         }
+        (Action::App { .. }, Observed::App(_)) => {
+            let preexisting = install_app(id, action, env)?;
+            Ok(Prior::App { preexisting })
+        }
         (Action::Command { apply, check, .. }, _) => {
             if !run_shell(apply, env, false)? {
                 return Err(format!("command failed: {apply}"));
@@ -166,6 +209,8 @@ pub fn describe_removal(action: &Action, prior: &Prior, env: &Env) -> String {
         }
         (Action::Symlink { .. }, Prior::Link { target: Some(t) }) => format!("point back at {t}"),
         (Action::Symlink { .. }, Prior::Link { target: None }) => "delete link (rig created it)".into(),
+        (Action::App { .. }, Prior::App { preexisting: false }) => "move to the Trash (rig installed it)".into(),
+        (Action::App { .. }, Prior::App { preexisting: true }) => "leave installed (it was there before rig)".into(),
         (Action::Command { undo: Some(u), .. }, _) => format!("run: {u}"),
         (Action::Command { undo: None, .. }, _) => "stop managing (no undo)".into(),
         _ => "stop managing".into(),
@@ -199,6 +244,19 @@ pub fn remove(action: &Action, prior: &Prior, env: &Env) -> Result<(), String> {
                         Some(o) => std::os::unix::fs::symlink(o, &p).map_err(|e| format!("{}: {e}", p.display())),
                         None => Ok(()),
                     }
+                }
+                _ => Ok(()),
+            }
+        }
+        (Action::App { name, path, team_id, .. }, Prior::App { preexisting: false }) => {
+            let p = env.expand(path);
+            match rig_apps::inspect(&p)? {
+                // Only what rig put there: same team. Anything else is left alone.
+                Some(i) if i.team_id.as_deref() == Some(team_id.as_str()) => {
+                    if rig_apps::is_running(&p) {
+                        return Err(format!("{name} is running; quit it and apply again"));
+                    }
+                    rig_apps::trash(&p, &env.home).map(|_| ())
                 }
                 _ => Ok(()),
             }

@@ -99,6 +99,6 @@ language. We intend to compare both on real machines.
 
 - **v0**: Pkl evaluation, `defaults`, `file`, `symlink`, `command`; plan/apply; ledger and restore; effects;
   macOS library for trackpad, mouse, Dock, key remap (hidutil + LaunchAgent); `rig capture` to discover keys.
-- **v1**: `app` installer with signature checks, `rig.lock` + `rig update`, `structured-merge`, nix backend,
+- **v1**: `app` installer with signature checks (done: DMG/ZIP, pins in the config), `rig.lock` + `rig update`, `structured-merge`, nix backend,
   IOKit key remap, Dock app list, root batching.
 - **v2**: external actions over a stdio protocol, `rig bootstrap`, scheduled drift checks, module index.

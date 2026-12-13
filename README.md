@@ -24,8 +24,9 @@ restored from backup.
 `rig` is the program plus a standard library of Pkl modules. Your own configs live in a separate (private) repo
 that depends on it, so the tool can be shared without sharing your setup. See [docs/design.md](docs/design.md).
 
-Status: early. v0 supports preferences (`defaults`), files, symlinks and guarded commands, with plan, apply and
-restore-on-removal.
+Status: early. Supports preferences (`defaults`), files, symlinks, guarded commands and apps, with plan, apply and
+restore-on-removal. An app is installed from a pinned download (DMG or ZIP) only after its checksum, code
+signature, Team ID and Gatekeeper check pass; removing it from the config moves it to the Trash if rig installed it.
 
 ## Requirements
 

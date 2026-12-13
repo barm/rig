@@ -24,6 +24,15 @@ resources {
 
   new finder.Finder { showAllExtensions = true; showPathBar = true }
 
+  // An app from a pinned download: checksum, Team ID and Gatekeeper are checked before it is installed.
+  new Resource.App {
+    name = "Rectangle"
+    url = "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
+    sha256 = "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c"
+    teamId = "XSYZ3E4B7D"
+    version = "2.0.5"
+  }
+
   // Anything without a module yet: a raw preference.
   new Resource.Defaults { domain = "com.apple.screencapture"; key = "location"; value = "~/Desktop/Screenshots" }
 }

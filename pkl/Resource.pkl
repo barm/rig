@@ -63,6 +63,36 @@ class Symlink extends Action {
   id = "symlink:\(path)"
 }
 
+/// A Mac app installed from a pinned download, without Homebrew.
+///
+/// The download (a DMG or ZIP; PKGs need root) must match [sha256]; the app inside must have a valid signature
+/// from [teamId] and pass Gatekeeper (Developer ID, notarized) before it is copied to [path]. Removing the
+/// resource moves the app to the Trash if rig installed it, and leaves it if it was there before.
+///
+/// Find the values with: `shasum -a 256 <download>`, `codesign -dv <App>.app` (TeamIdentifier) and the app's
+/// version in its About window or Info.plist.
+class App extends Action {
+  fixed kind: "app" = "app"
+
+  /// The bundle's name without `.app`, as it appears in the download.
+  name: String(!contains("/"))
+
+  path: String = "/Applications/\(name).app"
+
+  url: String(startsWith("https://"))
+  sha256: String(matches(Regex("[0-9a-fA-F]{64}")))
+  teamId: String(matches(Regex("[A-Z0-9]{10}")))
+
+  /// The version in the download (`CFBundleShortVersionString`).
+  version: String
+
+  /// `"self"`: the app updates itself, so any installed version from [teamId] matches and the download is only
+  /// used for fresh installs. `"pinned"`: rig keeps exactly [version].
+  updates: "self" | "pinned" = "self"
+
+  id = "app:\(name)"
+}
+
 /// Escape hatch for anything rig has no action for. Shown verbatim in every plan.
 class Command extends Action {
   fixed kind: "command" = "command"

@@ -86,6 +86,21 @@ pub enum Action {
     },
     /// A symbolic link at `path` pointing to `target`.
     Symlink { path: String, target: String },
+    /// A Mac app from a pinned download (DMG or ZIP), verified by checksum, signature, Team ID and Gatekeeper.
+    #[serde(rename_all = "camelCase")]
+    App {
+        /// The bundle name without `.app`, e.g. `Rectangle`.
+        name: String,
+        /// Where it is installed, e.g. `/Applications/Rectangle.app`.
+        path: String,
+        url: String,
+        sha256: String,
+        team_id: String,
+        /// The version the download contains.
+        version: String,
+        #[serde(default)]
+        updates: Updates,
+    },
     /// Escape hatch: `check` exits 0 when already done; `apply` makes it so; `undo` runs on removal.
     Command {
         check: String,
@@ -101,9 +116,23 @@ impl Action {
             Action::Defaults { .. } => "defaults",
             Action::File { .. } => "file",
             Action::Symlink { .. } => "symlink",
+            Action::App { .. } => "app",
             Action::Command { .. } => "command",
         }
     }
+}
+
+/// Who moves an installed app to a new version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Updates {
+    /// The app updates itself; any installed version from the right team counts. The pinned download is only
+    /// used for a fresh install.
+    #[default]
+    #[serde(rename = "self")]
+    SelfUpdate,
+    /// rig keeps exactly the pinned version, replacing any other.
+    Pinned,
 }
 
 /// A follow-up step, run once after apply when any resource asking for it changed.
@@ -154,11 +183,15 @@ mod tests {
               {"kind":"defaults","id":"d2","domain":"NSGlobalDomain","key":"com.apple.trackpad.scaling","value":2.5,"currentHost":false},
               {"kind":"file","id":"file:~/x","path":"~/x","content":"hi","dependsOn":["d2"]},
               {"kind":"symlink","id":"l","path":"~/a","target":"~/b"},
-              {"kind":"command","id":"c","check":"true","apply":"true"}
+              {"kind":"command","id":"c","check":"true","apply":"true"},
+              {"kind":"app","id":"app:Rectangle","name":"Rectangle","path":"/Applications/Rectangle.app","url":"https://x/R.dmg","sha256":"ab","teamId":"XSYZ3E4B7D","version":"2.0.5","updates":"pinned"}
             ]}"#,
         )
         .unwrap();
-        assert_eq!(c.resources.len(), 5);
+        assert_eq!(c.resources.len(), 6);
+        assert!(matches!(&c.resources[5].action, Action::App { team_id, updates: Updates::Pinned, .. } if team_id == "XSYZ3E4B7D"));
+        let no_updates = r#"{"resources":[{"kind":"app","id":"a","name":"R","path":"/A/R.app","url":"u","sha256":"s","teamId":"t","version":"1"}]}"#;
+        assert!(matches!(&Config::from_json(no_updates).unwrap().resources[0].action, Action::App { updates: Updates::SelfUpdate, .. }));
         assert_eq!(
             c.resources[1].action,
             Action::Defaults { domain: "NSGlobalDomain".into(), key: "com.apple.trackpad.scaling".into(), value: Value::Float(2.5), current_host: false }
