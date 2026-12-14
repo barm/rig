@@ -1,6 +1,7 @@
 //! Plan and apply: compare a config with the live machine and the ledger, then converge.
 
 pub mod ledger;
+pub mod password;
 mod providers;
 
 use ledger::{Entry, Ledger};
@@ -15,6 +16,8 @@ use std::path::{Path, PathBuf};
 pub struct Env {
     pub state_dir: PathBuf,
     pub home: PathBuf,
+    /// Asked for on first use by a Command with `password = true`; see [password].
+    pub password: password::Password,
 }
 
 impl Env {
@@ -22,7 +25,7 @@ impl Env {
     pub fn from_environment() -> Result<Env, String> {
         let home = PathBuf::from(std::env::var("HOME").map_err(|_| "HOME is not set")?);
         let state_dir = std::env::var("RIG_STATE_DIR").map(PathBuf::from).unwrap_or_else(|_| home.join("Library/Application Support/rig"));
-        Ok(Env { state_dir, home })
+        Ok(Env { state_dir, home, password: Default::default() })
     }
 
     pub fn expand(&self, path: &str) -> PathBuf {

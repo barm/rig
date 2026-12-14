@@ -102,11 +102,14 @@ pub enum Action {
         updates: Updates,
     },
     /// Escape hatch: `check` exits 0 when already done; `apply` makes it so; `undo` runs on removal.
+    /// With `password`, `apply` and `undo` get the account password on stdin (asked once per run).
     Command {
         check: String,
         apply: String,
         #[serde(default)]
         undo: Option<String>,
+        #[serde(default)]
+        password: bool,
     },
 }
 

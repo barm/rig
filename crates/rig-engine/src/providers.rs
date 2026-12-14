@@ -109,7 +109,9 @@ pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<St
             Some(i) if i.version == *version => None,
             Some(i) => Some(format!("version {} → {version} (old one to the Trash)", i.version)),
         },
-        (Action::Command { apply, .. }, Observed::Check(passed)) => (!passed).then(|| format!("run: {apply}")),
+        (Action::Command { apply, password, .. }, Observed::Check(passed)) => {
+            (!passed).then(|| format!("run: {apply}{}", if *password { " (asks for your password)" } else { "" }))
+        }
         _ => return Err("internal error: observation does not match the action".into()),
     })
 }
@@ -181,8 +183,9 @@ pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Resul
             let preexisting = install_app(id, action, env)?;
             Ok(Prior::App { preexisting })
         }
-        (Action::Command { apply, check, .. }, _) => {
-            if !run_shell(apply, env, false)? {
+        (Action::Command { apply, check, password, .. }, _) => {
+            let input = if *password { Some(env.password.get()?) } else { None };
+            if !run_shell_input(apply, env, false, input.as_deref())? {
                 return Err(format!("command failed: {apply}"));
             }
             if !run_shell(check, env, true)? {
@@ -211,7 +214,9 @@ pub fn describe_removal(action: &Action, prior: &Prior, env: &Env) -> String {
         (Action::Symlink { .. }, Prior::Link { target: None }) => "delete link (rig created it)".into(),
         (Action::App { .. }, Prior::App { preexisting: false }) => "move to the Trash (rig installed it)".into(),
         (Action::App { .. }, Prior::App { preexisting: true }) => "leave installed (it was there before rig)".into(),
-        (Action::Command { undo: Some(u), .. }, _) => format!("run: {u}"),
+        (Action::Command { undo: Some(u), password, .. }, _) => {
+            format!("run: {u}{}", if *password { " (asks for your password)" } else { "" })
+        }
         (Action::Command { undo: None, .. }, _) => "stop managing (no undo)".into(),
         _ => "stop managing".into(),
     }
@@ -261,12 +266,9 @@ pub fn remove(action: &Action, prior: &Prior, env: &Env) -> Result<(), String> {
                 _ => Ok(()),
             }
         }
-        (Action::Command { undo: Some(u), .. }, _) => {
-            if run_shell(u, env, false)? {
-                Ok(())
-            } else {
-                Err(format!("undo failed: {u}"))
-            }
+        (Action::Command { undo: Some(u), password, .. }, _) => {
+            let input = if *password { Some(env.password.get()?) } else { None };
+            if run_shell_input(u, env, false, input.as_deref())? { Ok(()) } else { Err(format!("undo failed: {u}")) }
         }
         _ => Ok(()),
     }
@@ -289,10 +291,28 @@ fn backup(path: &Path, id: &str, env: &Env) -> Result<PathBuf, String> {
 
 /// Runs `sh -c script`; returns whether it exited 0. A check's output is hidden; an apply's is shown.
 pub fn run_shell(script: &str, env: &Env, quiet: bool) -> Result<bool, String> {
+    run_shell_input(script, env, quiet, None)
+}
+
+/// [run_shell], with `input` (plus a newline) on the script's stdin; without it, stdin is empty.
+pub fn run_shell_input(script: &str, env: &Env, quiet: bool, input: Option<&str>) -> Result<bool, String> {
+    use std::io::Write;
+    use std::process::Stdio;
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c").arg(script).env("HOME", &env.home);
     if quiet {
-        cmd.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        cmd.stdout(Stdio::null()).stderr(Stdio::null());
     }
-    cmd.status().map(|s| s.success()).map_err(|e| format!("could not run /bin/sh: {e}"))
+    // Scripts never read rig's own stdin: it may hold the y/N answer, and nobody types into it.
+    let Some(input) = input else {
+        cmd.stdin(Stdio::null());
+        return cmd.status().map(|s| s.success()).map_err(|e| format!("could not run /bin/sh: {e}"));
+    };
+    cmd.stdin(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("could not run /bin/sh: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        // A script that exits without reading closes the pipe; that's not an error here.
+        let _ = stdin.write_all(input.as_bytes()).and_then(|_| stdin.write_all(b"\n"));
+    }
+    child.wait().map(|s| s.success()).map_err(|e| format!("could not run /bin/sh: {e}"))
 }

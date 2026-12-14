@@ -14,7 +14,10 @@ impl Sandbox {
         let root = std::env::temp_dir().join(format!("rig-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("home")).unwrap();
-        Sandbox { env: Env { state_dir: root.join("state"), home: root.join("home") }, domain: format!("dev.rig.test.engine-{name}-{}", std::process::id()) }
+        Sandbox {
+            env: Env { state_dir: root.join("state"), home: root.join("home"), password: Default::default() },
+            domain: format!("dev.rig.test.engine-{name}-{}", std::process::id()),
+        }
     }
 
     fn config(&self, json: &str) -> Config {
@@ -156,3 +159,37 @@ fn refuses_to_replace_a_real_file_with_a_link() {
 }
 
 use std::os::unix::fs::PermissionsExt;
+
+#[test]
+fn password_commands_get_the_password_on_stdin() {
+    let mut sb = Sandbox::new("password");
+    sb.env.password = crate::password::Password::preset("s3cret pass");
+    let config = sb.config(
+        r#"{"resources":[
+          {"kind":"command","id":"one","check":"test -f ~/one","apply":"read -r p; printf %s \"$p\" > ~/one","password":true},
+          {"kind":"command","id":"two","check":"test -f ~/two","apply":"read -r p; printf %s \"$p\" > ~/two","password":true},
+          {"kind":"command","id":"plain","check":"test -f ~/plain","apply":"if read -r p; then printf %s \"$p\"; fi > ~/plain"}
+        ]}"#,
+    );
+    let shown = plan(&config, &sb.env).unwrap().to_string();
+    assert_eq!(shown.matches("asks for your password").count(), 2, "{shown}");
+    sb.converge(&config);
+    assert_eq!(std::fs::read_to_string(sb.env.home.join("one")).unwrap(), "s3cret pass");
+    assert_eq!(std::fs::read_to_string(sb.env.home.join("two")).unwrap(), "s3cret pass");
+    // A command without `password` never sees it.
+    assert_eq!(std::fs::read_to_string(sb.env.home.join("plain")).unwrap(), "");
+    assert!(!format!("{:?}", sb.env).contains("s3cret"));
+}
+
+#[test]
+fn password_commands_fail_cleanly_without_a_terminal() {
+    // Under `cargo test` with no preset password and stdin/tty detached, asking must error, not hang.
+    if std::fs::OpenOptions::new().read(true).open("/dev/tty").is_ok() {
+        return; // run from a terminal: asking would prompt the developer
+    }
+    let sb = Sandbox::new("password-notty");
+    let config = sb.config(r#"{"resources":[{"kind":"command","id":"p","check":"false","apply":"true","password":true}]}"#);
+    let report = apply(plan(&config, &sb.env).unwrap(), &sb.env).unwrap();
+    let (_, err) = report.failed.unwrap();
+    assert!(err.contains("no terminal"), "{err}");
+}

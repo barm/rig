@@ -110,6 +110,11 @@ class Command extends Action {
   /// Shell script run when this resource is removed from the config.
   undo: String?
 
+  /// When true, [apply] and [undo] get the account password on stdin (e.g. `sysadminctl ... -password -`).
+  /// rig asks for it at most once per run, at a hidden prompt, only when such a step runs; it is never
+  /// stored or shown. Without a terminal the step fails instead of asking.
+  password: Boolean = false
+
   id = "command:\(name)"
 }
 
