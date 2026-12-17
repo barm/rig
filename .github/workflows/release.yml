@@ -2,6 +2,7 @@
 #
 #   git tag v0.1.0 && git push origin v0.1.0     # build, test and release
 #   Actions > release > Run workflow             # build and test only (artifact, no release)
+#   a pull request that changes this file        # build and test only
 #
 # The tag must match the version in Cargo.toml. The binary is ad-hoc signed (the default for arm64), which
 # is enough for curl installs; Developer ID signing and notarization for browser downloads come later.
@@ -11,6 +12,8 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  pull_request: # build and test only, when this workflow changes
+    paths: [".github/workflows/release.yml"]
 
 permissions:
   contents: read
