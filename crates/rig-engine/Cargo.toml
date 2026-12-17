@@ -2,6 +2,7 @@
 name = "rig-engine"
 version = "0.1.0"
 edition = "2024"
+license.workspace = true
 description = "rig's plan/apply engine, providers, ledger and effects"
 
 [dependencies]

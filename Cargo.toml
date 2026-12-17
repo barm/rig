@@ -1,11 +1,14 @@
 [workspace]
 members = ["crates/rig-model", "crates/rig-eval", "crates/rig-prefs", "crates/rig-apps", "crates/rig-engine"]
 
+[workspace.package]
+license = "MIT OR Apache-2.0"
+
 [package]
 name = "rig"
 version = "0.1.0"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license.workspace = true
 description = "Declarative configuration for Macs"
 
 [dependencies]
