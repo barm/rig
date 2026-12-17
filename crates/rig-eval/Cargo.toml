@@ -2,6 +2,7 @@
 name = "rig-eval"
 version = "0.1.0"
 edition = "2024"
+license.workspace = true
 description = "Evaluates Pkl machine configs into rig's IR"
 
 [dependencies]

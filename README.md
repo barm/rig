@@ -32,3 +32,10 @@ signature, Team ID and Gatekeeper check pass; removing it from the config moves 
 
 - macOS, Rust (to build)
 - The `pkl` CLI on `PATH` (or `RIG_PKL=/path/to/pkl`): <https://pkl-lang.org/main/current/pkl-cli/index.html>
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in rig by you, as defined
+in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

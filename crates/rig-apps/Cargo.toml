@@ -2,6 +2,7 @@
 name = "rig-apps"
 version = "0.1.0"
 edition = "2024"
+license.workspace = true
 description = "rig's app installs: download, verify (checksum, code signature, Team ID, Gatekeeper), install"
 
 [dependencies]
