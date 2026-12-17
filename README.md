@@ -28,6 +28,20 @@ Status: early. Supports preferences (`defaults`), files, symlinks, guarded comma
 restore-on-removal. An app is installed from a pinned download (DMG or ZIP) only after its checksum, code
 signature, Team ID and Gatekeeper check pass; removing it from the config moves it to the Trash if rig installed it.
 
+## Install
+
+Apple silicon builds are on the [Releases](https://github.com/barm/rig/releases) page:
+
+```sh
+curl -fsSLO https://github.com/barm/rig/releases/latest/download/rig-aarch64-apple-darwin.tar.gz
+curl -fsSL https://github.com/barm/rig/releases/latest/download/rig-aarch64-apple-darwin.tar.gz.sha256 | shasum -a 256 -c
+mkdir -p ~/.local/bin && tar -xzf rig-aarch64-apple-darwin.tar.gz -C ~/.local/bin rig
+gh attestation verify rig-aarch64-apple-darwin.tar.gz --repo barm/rig   # optional: built by this repo's workflow
+```
+
+Download with `curl`, not a browser: the binary is not notarized yet, so Gatekeeper blocks a browser download.
+Or build from source with `cargo install --locked --path .`.
+
 ## Requirements
 
 - macOS, Rust (to build)
