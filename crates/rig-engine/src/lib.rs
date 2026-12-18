@@ -59,6 +59,7 @@ impl Step {
             Op::Apply { observed: Observed::File(providers::FileState::Missing), .. } => '+',
             Op::Apply { observed: Observed::Link(providers::LinkState::Missing), .. } => '+',
             Op::Apply { observed: Observed::App(None), .. } => '+',
+            Op::Apply { observed: Observed::DockTile(None), .. } => '+',
             Op::Apply { .. } => '~',
         }
     }
@@ -255,6 +256,7 @@ pub fn adopt(config: &Config, env: &Env) -> Result<usize, String> {
             (Action::File { .. }, _) => ledger::Prior::File { backup: None },
             (Action::Symlink { .. }, _) => ledger::Prior::Link { target: None },
             (Action::App { .. }, Observed::App(installed)) => ledger::Prior::App { preexisting: installed.is_some() },
+            (Action::DockFolder { .. }, Observed::DockTile(tile)) => ledger::Prior::DockTile { tile },
             _ => ledger::Prior::Nothing,
         };
         ledger.entries.insert(r.id.clone(), Entry { action: r.action, effects: r.effects, prior });

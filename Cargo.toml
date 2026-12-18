@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/rig-model", "crates/rig-eval", "crates/rig-prefs", "crates/rig-apps", "crates/rig-engine"]
+members = ["crates/rig-model", "crates/rig-eval", "crates/rig-prefs", "crates/rig-apps", "crates/rig-dock", "crates/rig-engine"]
 
 [workspace.package]
 license = "MIT OR Apache-2.0"

@@ -23,6 +23,10 @@ class Dock extends Resource.Composite {
   /// Minimize windows into their app's icon.
   minimizeToApplication: Boolean?
 
+  /// Folders pinned next to Downloads, e.g. `new Resource.DockFolder { path = "~/Desktop/Screenshots" }`.
+  /// Folders already in the Dock that are not listed here are left alone.
+  folders: Listing<Resource.DockFolder>
+
   effects = new Listing { "restart:Dock" }
 
   children = new Listing {
@@ -34,6 +38,7 @@ class Dock extends Resource.Composite {
     when (showRecents != null) { pref("show-recents", showRecents) }
     when (minimizeEffect != null) { pref("mineffect", minimizeEffect) }
     when (minimizeToApplication != null) { pref("minimize-to-application", minimizeToApplication) }
+    ...folders
   }
 }
 

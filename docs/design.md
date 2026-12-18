@@ -27,8 +27,10 @@ apply the difference and undo it:
 | `defaults` | One preference key, read and written through CFPreferences (not by editing plists, so `cfprefsd` stays in sync). Optional current-host scope. |
 | `file` | A whole file with given contents (and mode). |
 | `symlink` | A symbolic link. |
+| `app` | A Mac app from a pinned DMG/ZIP download: checksum, code signature, Team ID and Gatekeeper checked before install. |
+| `dock-folder` | A folder tile in the Dock (`persistent-others`), merged into the list by path so other tiles and the Dock's own keys stay; removal takes it out or restores the earlier tile. |
 | `command` | Escape hatch: `check` (exit 0 = already done), `apply`, optional `undo`. |
-| later | `structured-merge` (only some keys of a JSON/TOML/plist file), `app` (DMG/PKG/ZIP/GitHub release, checksum + Team ID), `nix`, `brew`, `mas`, `launch-agent`, `hid-remap` (IOKit), `default-handler`, `manual` (privacy permissions macOS won't let programs grant). |
+| later | `structured-merge` (only some keys of a JSON/TOML/plist file), `app` from PKG or GitHub release, `nix`, `brew`, `mas`, `launch-agent`, `hid-remap` (IOKit), `default-handler`, `manual` (privacy permissions macOS won't let programs grant). |
 
 **Composites** (pure Pkl). `Trackpad`, `Dock`, `keyboard.Remap`, an app module such as `Moon`: a Pkl class whose
 `children` are other resources. Most macOS settings are a few `defaults` writes plus a follow-up step, so the macOS
@@ -100,5 +102,5 @@ language. We intend to compare both on real machines.
 - **v0**: Pkl evaluation, `defaults`, `file`, `symlink`, `command`; plan/apply; ledger and restore; effects;
   macOS library for trackpad, mouse, Dock, key remap (hidutil + LaunchAgent); `rig capture` to discover keys.
 - **v1**: `app` installer with signature checks (done: DMG/ZIP, pins in the config), `rig.lock` + `rig update`, `structured-merge`, nix backend,
-  IOKit key remap, Dock app list, root batching.
+  IOKit key remap, Dock folders (done: `dock-folder`), Dock app list, root batching.
 - **v2**: external actions over a stdio protocol, `rig bootstrap`, scheduled drift checks, module index.
