@@ -16,6 +16,11 @@ dock-folder:~/Desktop/Screenshots
 defaults:NSGlobalDomain:AppleShowAllExtensions
 defaults:com.apple.finder:ShowPathbar
 app:Rectangle
+defaults:com.knollsoft.Rectangle:launchOnLogin
+defaults:com.knollsoft.Rectangle:leftHalf
+defaults:com.knollsoft.Rectangle:rightHalf
+defaults:com.knollsoft.Rectangle:maximize
+defaults:com.knollsoft.Rectangle:centerHalf
 directory:~/Desktop/Screenshots
 defaults:com.apple.screencapture:location
 defaults:com.apple.screencapture:show-thumbnail

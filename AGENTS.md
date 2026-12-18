@@ -9,7 +9,7 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
   `rig-prefs` (CFPreferences read/write/list; all `unsafe` FFI there), `rig-apps` (app installs: download + sha256, DMG/ZIP unpack, codesign/Team ID/Gatekeeper checks, Trash),
   `rig-dock` (Dock folder tiles as plain `Value`s: match by path, add, overlay rig's keys), `rig-engine` (providers, plan, apply, ledger, effects)
 - `pkl/` the Pkl library users import: `Resource.pkl` (base classes and built-in actions), `Machine.pkl` (flattens
-  composites into the IR), `macos/*.pkl` composites. Composites must lower to built-in actions; no new Rust for
+  composites into the IR), `macos/*.pkl` composites for macOS settings, `apps/*.pkl` composites for apps (the app plus its settings). Composites must lower to built-in actions; no new Rust for
   a setting that is just preference writes
 - `examples/` sample machine config (`studio.pkl`), the ids it must flatten to (`studio.ids`, checked by a rig-eval test
   when `pkl` or `$RIG_TEST_PKL` exists, skipped otherwise) and a hand-written IR (`studio.json`, usable with `rig plan`)

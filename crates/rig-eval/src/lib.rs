@@ -20,6 +20,7 @@ pub const LIBRARY: &[(&str, &str)] = &[
     ("rig/macos/input.pkl", include_str!("../../../pkl/macos/input.pkl")),
     ("rig/macos/keyboard.pkl", include_str!("../../../pkl/macos/keyboard.pkl")),
     ("rig/macos/screenshots.pkl", include_str!("../../../pkl/macos/screenshots.pkl")),
+    ("rig/apps/rectangle.pkl", include_str!("../../../pkl/apps/rectangle.pkl")),
 ];
 
 /// Writes [LIBRARY] under `<state_dir>/pkl` (only files that differ) and returns that module path root. Files
