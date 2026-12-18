@@ -20,6 +20,8 @@ resources {
     autohide = true
     tileSize = 40
     showRecents = false
+    // Next to Downloads; other folders already in the Dock stay.
+    folders { new Resource.DockFolder { path = "~/Desktop/Screenshots"; showAs = "grid" } }
   }
 
   new finder.Finder { showAllExtensions = true; showPathBar = true }

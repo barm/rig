@@ -24,9 +24,11 @@ restored from backup.
 `rig` is the program plus a standard library of Pkl modules. Your own configs live in a separate (private) repo
 that depends on it, so the tool can be shared without sharing your setup. See [docs/design.md](docs/design.md).
 
-Status: early. Supports preferences (`defaults`), files, symlinks, guarded commands and apps, with plan, apply and
-restore-on-removal. An app is installed from a pinned download (DMG or ZIP) only after its checksum, code
+Status: early. Supports preferences (`defaults`), files, symlinks, guarded commands, apps and folders in the Dock,
+with plan, apply and restore-on-removal. An app is installed from a pinned download (DMG or ZIP) only after its checksum, code
 signature, Team ID and Gatekeeper check pass; removing it from the config moves it to the Trash if rig installed it.
+A Dock folder (`new Resource.DockFolder { path = "~/Desktop/Screenshots" }`, or `folders` on `dock.Dock`) is added
+next to Downloads without touching the Dock's other folders.
 
 ## Install
 

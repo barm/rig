@@ -22,10 +22,12 @@ local function flatten(r: Resource.Resource, inheritedEffects: List<String>, inh
       flatten(c, inheritedEffects + r.effects.toList(), inheritedDeps + r.dependsOn.toList())
     )
   else
-    List((r as Resource.Action) {
-      effects { ...inheritedEffects }
-      dependsOn { ...inheritedDeps }
-    })
+    let (a = r as Resource.Action)
+      List((a) {
+        // Distinct: a child may ask for the same effect as its composite (e.g. a Dock folder and the Dock).
+        effects = new Listing { ...(a.effects.toList() + inheritedEffects).distinct }
+        dependsOn = new Listing { ...(a.dependsOn.toList() + inheritedDeps).distinct }
+      })
 
 output {
   renderer = new JsonRenderer {}

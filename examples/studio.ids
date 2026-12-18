@@ -12,6 +12,7 @@ defaults:com.apple.dock:orientation
 defaults:com.apple.dock:autohide
 defaults:com.apple.dock:tilesize
 defaults:com.apple.dock:show-recents
+dock-folder:~/Desktop/Screenshots
 defaults:NSGlobalDomain:AppleShowAllExtensions
 defaults:com.apple.finder:ShowPathbar
 app:Rectangle

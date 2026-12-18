@@ -193,3 +193,85 @@ fn password_commands_fail_cleanly_without_a_terminal() {
     let (_, err) = report.failed.unwrap();
     assert!(err.contains("no terminal"), "{err}");
 }
+
+fn dock_tiles(sb: &Sandbox) -> Vec<Value> {
+    rig_dock::tiles(rig_prefs::read(&sb.domain, rig_dock::KEY, Scope::ANY_HOST).as_ref())
+}
+
+#[test]
+fn dock_folder_is_added_next_to_other_tiles_and_removed_again() {
+    let sb = Sandbox::new("dock-add");
+    // Another folder the user already has: it must survive every step.
+    let downloads = sb.env.home.join("Downloads");
+    let settings =
+        rig_dock::Settings { display_as: rig_model::DockDisplay::Stack, show_as: rig_model::DockView::Fan, arrangement: rig_model::DockSort::DateAdded };
+    let theirs = rig_dock::new_tile(&downloads, &settings);
+    rig_prefs::write(&sb.domain, rig_dock::KEY, Some(&Value::Array(vec![theirs.clone()])), Scope::ANY_HOST).unwrap();
+
+    let resource = r#"{"kind":"dock-folder","id":"dock-folder:~/Desktop/Screenshots","path":"~/Desktop/Screenshots",
+        "showAs":"grid","domain":"DOMAIN"EFFECTS}"#;
+    // The effect is only planned here: applying it would restart this Mac's real Dock.
+    let with_effect = sb.config(&format!(r#"{{"resources":[{}]}}"#, resource.replace("EFFECTS", r#","effects":["restart:Dock"]"#)));
+    let text = plan(&with_effect, &sb.env).unwrap().to_string();
+    assert!(text.contains("+ dock-folder:~/Desktop/Screenshots  add to the Dock (stack, grid, sorted by dateAdded)"), "{text}");
+    assert!(text.contains("Then: restart Dock"), "{text}");
+    let config = sb.config(&format!(r#"{{"resources":[{}]}}"#, resource.replace("EFFECTS", "")));
+    sb.converge(&config);
+
+    let folder = sb.env.home.join("Desktop/Screenshots");
+    assert!(folder.is_dir(), "the folder is created");
+    let tiles = dock_tiles(&sb);
+    assert_eq!(tiles.len(), 2);
+    assert_eq!(tiles[0], theirs);
+    assert_eq!(rig_dock::find(&tiles, &folder), Some(1));
+
+    // Removing it from the config takes the tile out, and only that tile; the folder stays.
+    let empty = sb.config(r#"{"resources":[]}"#);
+    let text = plan(&empty, &sb.env).unwrap().to_string();
+    assert!(text.contains("- dock-folder:~/Desktop/Screenshots  remove from the Dock"), "{text}");
+    sb.converge(&empty);
+    assert_eq!(dock_tiles(&sb), [theirs]);
+    assert!(folder.is_dir());
+}
+
+#[test]
+fn dock_folder_updates_an_existing_tile_and_restores_it() {
+    let sb = Sandbox::new("dock-update");
+    let folder = sb.env.home.join("Downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    let list_by_name =
+        rig_dock::Settings { display_as: rig_model::DockDisplay::Folder, show_as: rig_model::DockView::List, arrangement: rig_model::DockSort::Name };
+    // As the Dock stores it: extra keys rig never sets.
+    let mut existing = rig_dock::new_tile(&folder, &list_by_name);
+    if let Value::Dict(t) = &mut existing {
+        t.insert("GUID".into(), Value::Int(42));
+    }
+    rig_prefs::write(&sb.domain, rig_dock::KEY, Some(&Value::Array(vec![existing.clone()])), Scope::ANY_HOST).unwrap();
+
+    let config = sb.config(r#"{"resources":[{"kind":"dock-folder","id":"d","path":"~/Downloads","showAs":"fan","domain":"DOMAIN"}]}"#);
+    let text = plan(&config, &sb.env).unwrap().to_string();
+    assert!(text.contains("~ d  displayas 1 → stack, showas 3 → fan, arrangement 1 → dateAdded"), "{text}");
+    sb.converge(&config);
+    let tiles = dock_tiles(&sb);
+    assert_eq!(tiles.len(), 1);
+    let Value::Dict(t) = &tiles[0] else { panic!() };
+    assert_eq!(t.get("GUID"), Some(&Value::Int(42)), "the Dock's own keys are kept");
+
+    sb.converge(&sb.config(r#"{"resources":[]}"#));
+    assert_eq!(dock_tiles(&sb), [existing]);
+}
+
+#[test]
+fn adopting_a_matching_dock_folder_keeps_it_on_removal() {
+    let sb = Sandbox::new("dock-adopt");
+    let folder = sb.env.home.join("Shots");
+    let auto =
+        rig_dock::Settings { display_as: rig_model::DockDisplay::Stack, show_as: rig_model::DockView::Auto, arrangement: rig_model::DockSort::DateAdded };
+    let tile = rig_dock::new_tile(&folder, &auto);
+    rig_prefs::write(&sb.domain, rig_dock::KEY, Some(&Value::Array(vec![tile.clone()])), Scope::ANY_HOST).unwrap();
+    let config = sb.config(r#"{"resources":[{"kind":"dock-folder","id":"d","path":"~/Shots","domain":"DOMAIN"}]}"#);
+    assert!(plan(&config, &sb.env).unwrap().is_empty());
+    assert_eq!(adopt(&config, &sb.env).unwrap(), 1);
+    sb.converge(&sb.config(r#"{"resources":[]}"#));
+    assert_eq!(dock_tiles(&sb), [tile], "a tile that was there before rig stays");
+}

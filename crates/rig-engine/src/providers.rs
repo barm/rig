@@ -16,6 +16,8 @@ pub enum Observed {
     Link(LinkState),
     /// The app bundle at the action's path, if any.
     App(Option<rig_apps::Installed>),
+    /// The Dock's tile for the folder, if it has one.
+    DockTile(Option<Value>),
     /// Whether the command's `check` passed.
     Check(bool),
 }
@@ -65,8 +67,30 @@ pub fn observe(action: &Action, env: &Env) -> Result<Observed, String> {
             })
         }
         Action::App { path, .. } => Observed::App(rig_apps::inspect(&env.expand(path))?),
+        Action::DockFolder { path, domain, .. } => {
+            let tiles = rig_dock::tiles(rig_prefs::read(domain, rig_dock::KEY, Scope::ANY_HOST).as_ref());
+            Observed::DockTile(rig_dock::find(&tiles, &env.expand(path)).map(|i| tiles[i].clone()))
+        }
         Action::Command { check, .. } => Observed::Check(run_shell(check, env, true)?),
     })
+}
+
+fn dock_settings(action: &Action) -> rig_dock::Settings {
+    match action {
+        Action::DockFolder { display_as, show_as, arrangement, .. } => {
+            rig_dock::Settings { display_as: *display_as, show_as: *show_as, arrangement: *arrangement }
+        }
+        _ => unreachable!("dock_settings on a non-Dock action"),
+    }
+}
+
+/// Reads the Dock's tiles, lets `edit` change them, and writes them back if it returns true.
+fn edit_dock_tiles(domain: &str, edit: impl FnOnce(&mut Vec<Value>) -> bool) -> Result<(), String> {
+    let mut tiles = rig_dock::tiles(rig_prefs::read(domain, rig_dock::KEY, Scope::ANY_HOST).as_ref());
+    if edit(&mut tiles) {
+        rig_prefs::write(domain, rig_dock::KEY, Some(&Value::Array(tiles)), Scope::ANY_HOST)?;
+    }
+    Ok(())
 }
 
 /// `Some(description)` if the action needs applying, `None` if the machine already matches.
@@ -109,6 +133,16 @@ pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<St
             Some(i) if i.version == *version => None,
             Some(i) => Some(format!("version {} → {version} (old one to the Trash)", i.version)),
         },
+        (Action::DockFolder { .. }, Observed::DockTile(tile)) => {
+            let settings = dock_settings(action);
+            match tile {
+                None => Some(format!("add to the Dock ({})", rig_dock::describe(&settings))),
+                Some(t) => {
+                    let diffs = rig_dock::differences(t, &settings);
+                    (!diffs.is_empty()).then(|| diffs.join(", "))
+                }
+            }
+        }
         (Action::Command { apply, password, .. }, Observed::Check(passed)) => {
             (!passed).then(|| format!("run: {apply}{}", if *password { " (asks for your password)" } else { "" }))
         }
@@ -183,6 +217,23 @@ pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Resul
             let preexisting = install_app(id, action, env)?;
             Ok(Prior::App { preexisting })
         }
+        (Action::DockFolder { path, domain, .. }, Observed::DockTile(_)) => {
+            let folder = env.expand(path);
+            std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+            let settings = dock_settings(action);
+            let mut before = None;
+            edit_dock_tiles(domain, |tiles| {
+                match rig_dock::find(tiles, &folder) {
+                    Some(i) => {
+                        before = Some(tiles[i].clone());
+                        tiles[i] = rig_dock::overlay(&tiles[i], &settings);
+                    }
+                    None => tiles.push(rig_dock::new_tile(&folder, &settings)),
+                }
+                true
+            })?;
+            Ok(Prior::DockTile { tile: before })
+        }
         (Action::Command { apply, check, password, .. }, _) => {
             let input = if *password { Some(env.password.get()?) } else { None };
             if !run_shell_input(apply, env, false, input.as_deref())? {
@@ -214,6 +265,8 @@ pub fn describe_removal(action: &Action, prior: &Prior, env: &Env) -> String {
         (Action::Symlink { .. }, Prior::Link { target: None }) => "delete link (rig created it)".into(),
         (Action::App { .. }, Prior::App { preexisting: false }) => "move to the Trash (rig installed it)".into(),
         (Action::App { .. }, Prior::App { preexisting: true }) => "leave installed (it was there before rig)".into(),
+        (Action::DockFolder { .. }, Prior::DockTile { tile: None }) => "remove from the Dock (rig added it; the folder stays)".into(),
+        (Action::DockFolder { .. }, Prior::DockTile { tile: Some(_) }) => "put back the tile's previous settings".into(),
         (Action::Command { undo: Some(u), password, .. }, _) => {
             format!("run: {u}{}", if *password { " (asks for your password)" } else { "" })
         }
@@ -265,6 +318,21 @@ pub fn remove(action: &Action, prior: &Prior, env: &Env) -> Result<(), String> {
                 }
                 _ => Ok(()),
             }
+        }
+        (Action::DockFolder { path, domain, .. }, Prior::DockTile { tile }) => {
+            let folder = env.expand(path);
+            edit_dock_tiles(domain, |tiles| match (rig_dock::find(tiles, &folder), tile) {
+                (Some(i), None) => {
+                    tiles.remove(i);
+                    true
+                }
+                (Some(i), Some(prior)) => {
+                    tiles[i] = prior.clone();
+                    true
+                }
+                // The user already took it out of the Dock: nothing to undo.
+                (None, _) => false,
+            })
         }
         (Action::Command { undo: Some(u), password, .. }, _) => {
             let input = if *password { Some(env.password.get()?) } else { None };

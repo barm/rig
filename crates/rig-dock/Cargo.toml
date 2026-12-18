@@ -1,0 +1,9 @@
+[package]
+name = "rig-dock"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+description = "rig's Dock tiles: find, add and update folder tiles in the Dock's persistent-others list"
+
+[dependencies]
+rig-model = { path = "../rig-model" }

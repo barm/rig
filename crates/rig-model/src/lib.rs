@@ -101,6 +101,21 @@ pub enum Action {
         #[serde(default)]
         updates: Updates,
     },
+    /// A folder pinned in the Dock (next to Downloads), merged into `persistent-others` without touching other
+    /// tiles. `~/` is expanded; the folder is created if missing.
+    #[serde(rename_all = "camelCase")]
+    DockFolder {
+        path: String,
+        #[serde(default)]
+        display_as: DockDisplay,
+        #[serde(default)]
+        show_as: DockView,
+        #[serde(default)]
+        arrangement: DockSort,
+        /// The preference domain holding the Dock's tiles; only tests change it.
+        #[serde(default = "dock_domain", skip_serializing_if = "is_dock_domain")]
+        domain: String,
+    },
     /// Escape hatch: `check` exits 0 when already done; `apply` makes it so; `undo` runs on removal.
     /// With `password`, `apply` and `undo` get the account password on stdin (asked once per run).
     Command {
@@ -120,9 +135,53 @@ impl Action {
             Action::File { .. } => "file",
             Action::Symlink { .. } => "symlink",
             Action::App { .. } => "app",
+            Action::DockFolder { .. } => "dock-folder",
             Action::Command { .. } => "command",
         }
     }
+}
+
+/// The Dock's own preference domain.
+pub const DOCK_DOMAIN: &str = "com.apple.dock";
+
+fn dock_domain() -> String {
+    DOCK_DOMAIN.to_string()
+}
+
+fn is_dock_domain(d: &str) -> bool {
+    d == DOCK_DOMAIN
+}
+
+/// How a Dock folder's icon looks: a stack of its contents, or the folder icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DockDisplay {
+    #[default]
+    Stack,
+    Folder,
+}
+
+/// How a Dock folder opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DockView {
+    #[default]
+    Auto,
+    Fan,
+    Grid,
+    List,
+}
+
+/// How a Dock folder sorts its contents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DockSort {
+    Name,
+    #[default]
+    DateAdded,
+    DateModified,
+    DateCreated,
+    Kind,
 }
 
 /// Who moves an installed app to a new version.

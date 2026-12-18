@@ -31,6 +31,8 @@ pub enum Prior {
     Link { target: Option<String> },
     /// An app: whether it was installed before rig managed it (then removal leaves it).
     App { preexisting: bool },
+    /// A Dock folder: the tile before rig changed it (`None`: rig added it).
+    DockTile { tile: Option<Value> },
     /// Commands keep nothing; removal runs their `undo`.
     Nothing,
 }

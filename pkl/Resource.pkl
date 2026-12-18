@@ -1,6 +1,7 @@
 /// Base classes and rig's built-in actions.
 ///
-/// A machine config is a list of resources. Built-in actions ([Defaults], [File], [Symlink], [Command]) are what
+/// A machine config is a list of resources. Built-in actions ([Defaults], [File], [Symlink], [App], [DockFolder],
+/// [Command]) are what
 /// the engine applies; a [Composite] stands for other resources and is flattened before rig sees it.
 module rig.Resource
 
@@ -91,6 +92,31 @@ class App extends Action {
   updates: "self" | "pinned" = "self"
 
   id = "app:\(name)"
+}
+
+/// A folder pinned in the Dock, next to Downloads (e.g. `~/Desktop/Screenshots`).
+///
+/// rig adds or updates just this folder's tile in the Dock's list and leaves the others alone. The folder is
+/// created if it is missing and never deleted. Removing the resource takes the tile out of the Dock again, or
+/// puts back its previous settings if the Dock had it before rig. The Dock restarts after a change.
+class DockFolder extends Action {
+  fixed kind: "dock-folder" = "dock-folder"
+
+  /// `~/` means the home directory.
+  path: String
+
+  /// `"stack"` shows the folder's contents as the icon; `"folder"` shows the folder icon.
+  displayAs: "stack" | "folder" = "stack"
+
+  /// How the folder opens when clicked.
+  showAs: "auto" | "fan" | "grid" | "list" = "auto"
+
+  /// How its contents are sorted.
+  arrangement: "name" | "dateAdded" | "dateModified" | "dateCreated" | "kind" = "dateAdded"
+
+  effects { "restart:Dock" }
+
+  id = "dock-folder:\(path)"
 }
 
 /// Escape hatch for anything rig has no action for. Shown verbatim in every plan.

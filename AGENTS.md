@@ -6,7 +6,8 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
 - `crates/` one job each, with their own tests (new self-contained functionality gets its own crate):
   `rig-model` (IR types, preference `Value`, parsing), `rig-eval` (runs `pkl eval`, `RIG_PKL` overrides the binary; embeds `pkl/` as `LIBRARY`, unpacked to
   `<state>/pkl` and passed as `--module-path`, so new pkl/ files must be added to `LIBRARY`),
-  `rig-prefs` (CFPreferences read/write/list; all `unsafe` FFI there), `rig-apps` (app installs: download + sha256, DMG/ZIP unpack, codesign/Team ID/Gatekeeper checks, Trash), `rig-engine` (providers, plan, apply, ledger, effects)
+  `rig-prefs` (CFPreferences read/write/list; all `unsafe` FFI there), `rig-apps` (app installs: download + sha256, DMG/ZIP unpack, codesign/Team ID/Gatekeeper checks, Trash),
+  `rig-dock` (Dock folder tiles as plain `Value`s: match by path, add, overlay rig's keys), `rig-engine` (providers, plan, apply, ledger, effects)
 - `pkl/` the Pkl library users import: `Resource.pkl` (base classes and built-in actions), `Machine.pkl` (flattens
   composites into the IR), `macos/*.pkl` composites. Composites must lower to built-in actions; no new Rust for
   a setting that is just preference writes
@@ -14,4 +15,5 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
   when `pkl` or `$RIG_TEST_PKL` exists, skipped otherwise) and a hand-written IR (`studio.json`, usable with `rig plan`)
 
 Tests must not change real user settings: preference tests use a throwaway domain (`dev.rig.test.*`) and delete it;
-engine tests use temp dirs and `RIG_STATE_DIR`. `cargo fmt` touched files before committing. Land changes via PRs off main.
+engine tests use temp dirs and `RIG_STATE_DIR`; `dock-folder` tests point its hidden `domain` at a throwaway domain,
+and test configs that get applied must not carry `restart:` effects (they would restart the real process). `cargo fmt` touched files before committing. Land changes via PRs off main.
