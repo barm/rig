@@ -60,6 +60,7 @@ impl Step {
             Op::Apply { observed: Observed::Link(providers::LinkState::Missing), .. } => '+',
             Op::Apply { observed: Observed::App(None), .. } => '+',
             Op::Apply { observed: Observed::DockTile(None), .. } => '+',
+            Op::Apply { observed: Observed::Dir(providers::DirState::Missing), .. } => '+',
             Op::Apply { .. } => '~',
         }
     }

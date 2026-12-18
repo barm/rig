@@ -1,7 +1,7 @@
 /// Base classes and rig's built-in actions.
 ///
-/// A machine config is a list of resources. Built-in actions ([Defaults], [File], [Symlink], [App], [DockFolder],
-/// [Command]) are what
+/// A machine config is a list of resources. Built-in actions ([Defaults], [File], [Directory], [Symlink], [App],
+/// [DockFolder], [Command]) are what
 /// the engine applies; a [Composite] stands for other resources and is flattened before rig sees it.
 module rig.Resource
 
@@ -40,6 +40,10 @@ class Defaults extends Action {
   /// `defaults -currentHost`: preferences stored per machine (ByHost).
   currentHost: Boolean = false
 
+  /// Write a String [value] starting with `~/` as an absolute path, for keys that don't expand `~` themselves
+  /// (e.g. the screenshot location).
+  expandHome: Boolean = false
+
   id = "defaults:\(if (currentHost) "currentHost:" else "")\(domain):\(key)"
 }
 
@@ -54,6 +58,14 @@ class File extends Action {
   mode: String(matches(Regex("[0-7]{3,4}")))?
 
   id = "file:\(path)"
+}
+
+/// A directory that must exist. It is created with its parents if missing and never deleted, not even when the
+/// resource leaves the config. `~/` means the home directory.
+class Directory extends Action {
+  fixed kind: "directory" = "directory"
+  path: String
+  id = "directory:\(path)"
 }
 
 /// A symbolic link at [path] pointing to [target].

@@ -75,6 +75,9 @@ pub enum Action {
         /// `-currentHost` scope (ByHost preferences).
         #[serde(default)]
         current_host: bool,
+        /// A string value starting with `~/` is written as an absolute path (for keys that don't expand `~`).
+        #[serde(default, skip_serializing_if = "is_false")]
+        expand_home: bool,
     },
     /// A whole file. `~/` is expanded.
     File {
@@ -84,6 +87,8 @@ pub enum Action {
         #[serde(default)]
         mode: Option<String>,
     },
+    /// A directory that must exist (created with its parents if missing; never deleted). `~/` is expanded.
+    Directory { path: String },
     /// A symbolic link at `path` pointing to `target`.
     Symlink { path: String, target: String },
     /// A Mac app from a pinned download (DMG or ZIP), verified by checksum, signature, Team ID and Gatekeeper.
@@ -133,12 +138,17 @@ impl Action {
         match self {
             Action::Defaults { .. } => "defaults",
             Action::File { .. } => "file",
+            Action::Directory { .. } => "directory",
             Action::Symlink { .. } => "symlink",
             Action::App { .. } => "app",
             Action::DockFolder { .. } => "dock-folder",
             Action::Command { .. } => "command",
         }
     }
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// The Dock's own preference domain.
@@ -256,7 +266,13 @@ mod tests {
         assert!(matches!(&Config::from_json(no_updates).unwrap().resources[0].action, Action::App { updates: Updates::SelfUpdate, .. }));
         assert_eq!(
             c.resources[1].action,
-            Action::Defaults { domain: "NSGlobalDomain".into(), key: "com.apple.trackpad.scaling".into(), value: Value::Float(2.5), current_host: false }
+            Action::Defaults {
+                domain: "NSGlobalDomain".into(),
+                key: "com.apple.trackpad.scaling".into(),
+                value: Value::Float(2.5),
+                current_host: false,
+                expand_home: false
+            }
         );
         assert_eq!(c.resources[2].depends_on, vec!["d2"]);
     }

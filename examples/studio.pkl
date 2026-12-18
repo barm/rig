@@ -7,6 +7,7 @@ import "../pkl/macos/dock.pkl"
 import "../pkl/macos/finder.pkl"
 import "../pkl/macos/input.pkl"
 import "../pkl/macos/keyboard.pkl"
+import "../pkl/macos/screenshots.pkl"
 
 resources {
   new keyboard.Remap { keys { ["caps_lock"] = "left_control" } }
@@ -35,6 +36,9 @@ resources {
     version = "2.0.5"
   }
 
+  // Creates the folder (macOS won't) and saves screenshots there; the Dock shows it next to Downloads.
+  new screenshots.Screenshots { location = "~/Desktop/Screenshots"; showThumbnail = false }
+
   // Anything without a module yet: a raw preference.
-  new Resource.Defaults { domain = "com.apple.screencapture"; key = "location"; value = "~/Desktop/Screenshots" }
+  new Resource.Defaults { domain = "com.apple.menuextra.clock"; key = "ShowSeconds"; value = true }
 }

@@ -24,8 +24,9 @@ apply the difference and undo it:
 
 | Kind | Does |
 |---|---|
-| `defaults` | One preference key, read and written through CFPreferences (not by editing plists, so `cfprefsd` stays in sync). Optional current-host scope. |
+| `defaults` | One preference key, read and written through CFPreferences (not by editing plists, so `cfprefsd` stays in sync). Optional current-host scope; `expandHome` writes a `~/` string as an absolute path. |
 | `file` | A whole file with given contents (and mode). |
+| `directory` | A directory that must exist; created if missing, never deleted. |
 | `symlink` | A symbolic link. |
 | `app` | A Mac app from a pinned DMG/ZIP download: checksum, code signature, Team ID and Gatekeeper checked before install. |
 | `dock-folder` | A folder tile in the Dock (`persistent-others`), merged into the list by path so other tiles and the Dock's own keys stay; removal takes it out or restores the earlier tile. |

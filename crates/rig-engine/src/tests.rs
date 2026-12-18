@@ -275,3 +275,46 @@ fn adopting_a_matching_dock_folder_keeps_it_on_removal() {
     sb.converge(&sb.config(r#"{"resources":[]}"#));
     assert_eq!(dock_tiles(&sb), [tile], "a tile that was there before rig stays");
 }
+
+#[test]
+fn directory_is_created_and_left_on_removal() {
+    let sb = Sandbox::new("directory");
+    let config = sb.config(r#"{"resources":[{"kind":"directory","id":"directory:~/Desktop/Shots","path":"~/Desktop/Shots"}]}"#);
+    let text = plan(&config, &sb.env).unwrap().to_string();
+    assert!(text.contains("+ directory:~/Desktop/Shots  create"), "{text}");
+    sb.converge(&config);
+    let dir = sb.env.home.join("Desktop/Shots");
+    assert!(dir.is_dir());
+
+    let empty = sb.config(r#"{"resources":[]}"#);
+    let text = plan(&empty, &sb.env).unwrap().to_string();
+    assert!(text.contains("- directory:~/Desktop/Shots  stop managing (the folder stays)"), "{text}");
+    sb.converge(&empty);
+    assert!(dir.is_dir(), "rig never deletes folders");
+
+    // A file in the way is an error, not something to replace.
+    std::fs::write(sb.env.home.join("file"), "x").unwrap();
+    let blocked = sb.config(r#"{"resources":[{"kind":"directory","id":"d","path":"~/file"}]}"#);
+    let err = plan(&blocked, &sb.env).unwrap_err();
+    assert!(err.contains("exists and is not a directory"), "{err}");
+}
+
+#[test]
+fn expand_home_writes_an_absolute_path_and_restores_on_removal() {
+    let sb = Sandbox::new("expand-home");
+    let config = sb.config(
+        r#"{"resources":[
+          {"kind":"defaults","id":"loc","domain":"DOMAIN","key":"location","value":"~/Desktop/Shots","expandHome":true},
+          {"kind":"defaults","id":"raw","domain":"DOMAIN","key":"raw","value":"~/kept"}
+        ]}"#,
+    );
+    let want = format!("{}/Desktop/Shots", sb.env.home.display());
+    let text = plan(&config, &sb.env).unwrap().to_string();
+    assert!(text.contains(&format!("+ loc  (unset) → \"{want}\"")), "{text}");
+    sb.converge(&config);
+    assert_eq!(rig_prefs::read(&sb.domain, "location", Scope::ANY_HOST), Some(Value::String(want)));
+    assert_eq!(rig_prefs::read(&sb.domain, "raw", Scope::ANY_HOST), Some(Value::String("~/kept".into())), "only with expandHome");
+
+    sb.converge(&sb.config(r#"{"resources":[]}"#));
+    assert_eq!(rig_prefs::read(&sb.domain, "location", Scope::ANY_HOST), None);
+}
