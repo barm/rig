@@ -1,0 +1,40 @@
+/// Screenshots (⇧⌘3, ⇧⌘4, ⇧⌘5). Unset properties are left alone. SystemUIServer restarts after a change.
+module rig.macos.screenshots
+
+import "../Resource.pkl"
+
+class Screenshots extends Resource.Composite {
+  /// Where screenshots are saved, e.g. `"~/Desktop/Screenshots"`. The folder is created if missing (macOS does
+  /// not create it, and screenshots fail without it) and never deleted.
+  location: String?
+
+  /// File format.
+  format: ("png"|"jpg"|"heic"|"pdf"|"tiff"|"gif"|"bmp")?
+
+  /// Show the floating thumbnail after taking a screenshot.
+  showThumbnail: Boolean?
+
+  /// Include the drop shadow in window screenshots.
+  windowShadow: Boolean?
+
+  effects = new Listing { "restart:SystemUIServer" }
+
+  children = new Listing {
+    when (location != null) {
+      new Resource.Directory { path = location }
+      (pref("location", location)) {
+        expandHome = true
+        dependsOn { "directory:\(location)" }
+      }
+    }
+    when (format != null) { pref("type", format) }
+    when (showThumbnail != null) { pref("show-thumbnail", showThumbnail) }
+    when (windowShadow != null) { pref("disable-shadow", !windowShadow) }
+  }
+}
+
+const local function pref(k: String, v: Any): Resource.Defaults = new {
+  domain = "com.apple.screencapture"
+  key = k
+  value = v
+}

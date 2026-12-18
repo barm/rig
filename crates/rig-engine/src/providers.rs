@@ -16,6 +16,8 @@ pub enum Observed {
     Link(LinkState),
     /// The app bundle at the action's path, if any.
     App(Option<rig_apps::Installed>),
+    /// Whether the directory exists (`Err`: something else is at the path).
+    Dir(DirState),
     /// The Dock's tile for the folder, if it has one.
     DockTile(Option<Value>),
     /// Whether the command's `check` passed.
@@ -31,6 +33,13 @@ pub enum FileState {
         mode: u32,
     },
     NotAFile,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DirState {
+    Missing,
+    Present,
+    NotADirectory,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +62,15 @@ pub fn observe(action: &Action, env: &Env) -> Result<Observed, String> {
                     let current = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
                     FileState::Present { content_matches: current == content.as_bytes(), mode: m.permissions().mode() & 0o7777 }
                 }
+            })
+        }
+        Action::Directory { path } => {
+            let p = env.expand(path);
+            Observed::Dir(match std::fs::metadata(&p) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => DirState::Missing,
+                Err(e) => return Err(format!("{}: {e}", p.display())),
+                Ok(m) if m.is_dir() => DirState::Present,
+                Ok(_) => DirState::NotADirectory,
             })
         }
         Action::Symlink { path, .. } => {
@@ -96,10 +114,18 @@ fn edit_dock_tiles(domain: &str, edit: impl FnOnce(&mut Vec<Value>) -> bool) -> 
 /// `Some(description)` if the action needs applying, `None` if the machine already matches.
 pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<String>, String> {
     Ok(match (action, observed) {
-        (Action::Defaults { value, .. }, Observed::Pref(current)) => match current {
-            Some(c) if c.matches(value) => None,
-            Some(c) => Some(format!("{c} → {value}")),
-            None => Some(format!("(unset) → {value}")),
+        (Action::Defaults { value, expand_home, .. }, Observed::Pref(current)) => {
+            let value = wanted_value(value, *expand_home, env);
+            match current {
+                Some(c) if c.matches(&value) => None,
+                Some(c) => Some(format!("{c} → {value}")),
+                None => Some(format!("(unset) → {value}")),
+            }
+        }
+        (Action::Directory { path }, Observed::Dir(state)) => match state {
+            DirState::Present => None,
+            DirState::Missing => Some("create".into()),
+            DirState::NotADirectory => return Err(format!("{} exists and is not a directory", env.expand(path).display())),
         },
         (Action::File { path, mode, .. }, Observed::File(state)) => {
             let want_mode = parse_mode(mode.as_deref())?;
@@ -176,8 +202,9 @@ fn install_app(id: &str, action: &Action, env: &Env) -> Result<bool, String> {
 /// Applies the action and returns the prior state for the ledger (callers keep an existing prior instead).
 pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Result<Prior, String> {
     match (action, observed) {
-        (Action::Defaults { domain, key, value, current_host }, Observed::Pref(current)) => {
-            rig_prefs::write(domain, key, Some(value), Scope { current_host: *current_host })?;
+        (Action::Defaults { domain, key, value, current_host, expand_home }, Observed::Pref(current)) => {
+            let value = wanted_value(value, *expand_home, env);
+            rig_prefs::write(domain, key, Some(&value), Scope { current_host: *current_host })?;
             Ok(Prior::Value { value: current.clone() })
         }
         (Action::File { path, content, mode }, Observed::File(state)) => {
@@ -212,6 +239,11 @@ pub fn apply(id: &str, action: &Action, observed: &Observed, env: &Env) -> Resul
             };
             std::os::unix::fs::symlink(env.expand(target), &p).map_err(|e| format!("{}: {e}", p.display()))?;
             Ok(Prior::Link { target: old })
+        }
+        (Action::Directory { path }, Observed::Dir(_)) => {
+            let p = env.expand(path);
+            std::fs::create_dir_all(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            Ok(Prior::Nothing)
         }
         (Action::App { .. }, Observed::App(_)) => {
             let preexisting = install_app(id, action, env)?;
@@ -261,6 +293,7 @@ pub fn describe_removal(action: &Action, prior: &Prior, env: &Env) -> String {
                 "leave (changed since rig wrote it)".into()
             }
         }
+        (Action::Directory { .. }, _) => "stop managing (the folder stays)".into(),
         (Action::Symlink { .. }, Prior::Link { target: Some(t) }) => format!("point back at {t}"),
         (Action::Symlink { .. }, Prior::Link { target: None }) => "delete link (rig created it)".into(),
         (Action::App { .. }, Prior::App { preexisting: false }) => "move to the Trash (rig installed it)".into(),
@@ -339,6 +372,14 @@ pub fn remove(action: &Action, prior: &Prior, env: &Env) -> Result<(), String> {
             if run_shell_input(u, env, false, input.as_deref())? { Ok(()) } else { Err(format!("undo failed: {u}")) }
         }
         _ => Ok(()),
+    }
+}
+
+/// The value to write: with `expand_home`, a string starting with `~/` (or exactly `~`) becomes an absolute path.
+fn wanted_value(value: &Value, expand_home: bool, env: &Env) -> Value {
+    match value {
+        Value::String(s) if expand_home && (s == "~" || s.starts_with("~/")) => Value::String(env.expand(s).to_string_lossy().into_owned()),
+        v => v.clone(),
     }
 }
 
