@@ -8,6 +8,7 @@ import "../pkl/macos/finder.pkl"
 import "../pkl/macos/input.pkl"
 import "../pkl/macos/keyboard.pkl"
 import "../pkl/macos/screenshots.pkl"
+import "../pkl/apps/rectangle.pkl"
 
 resources {
   new keyboard.Remap { keys { ["caps_lock"] = "left_control" } }
@@ -27,13 +28,16 @@ resources {
 
   new finder.Finder { showAllExtensions = true; showPathBar = true }
 
-  // An app from a pinned download: checksum, Team ID and Gatekeeper are checked before it is installed.
-  new Resource.App {
-    name = "Rectangle"
-    url = "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
-    sha256 = "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c"
-    teamId = "XSYZ3E4B7D"
-    version = "2.0.5"
+  // An app module: Rectangle from a pinned download (checksum, Team ID and Gatekeeper are checked before it is
+  // installed), plus its settings and shortcuts. Your own shortcuts go in your config.
+  new rectangle.Rectangle {
+    launchOnLogin = true
+    shortcuts {
+      ["leftHalf"] { key = "1"; modifiers { "control"; "command" } }
+      ["rightHalf"] { key = "2"; modifiers { "control"; "command" } }
+      ["maximize"] { key = "0"; modifiers { "control"; "command" } }
+      ["centerHalf"] = null // clear a default
+    }
   }
 
   // Creates the folder (macOS won't) and saves screenshots there; the Dock shows it next to Downloads.

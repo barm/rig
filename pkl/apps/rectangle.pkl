@@ -1,0 +1,119 @@
+/// [Rectangle](https://rectangleapp.com), the window manager: the app from a pinned download, plus its settings and
+/// keyboard shortcuts. Unset properties are left alone.
+///
+/// ```
+/// import "modulepath:/rig/apps/rectangle.pkl"
+///
+/// new rectangle.Rectangle {
+///   launchOnLogin = true
+///   shortcuts {
+///     ["leftHalf"] { key = "1"; modifiers { "control"; "command" } }
+///     ["maximize"] { key = "0"; modifiers { "control"; "command" } }
+///     ["centerHalf"] = null // clear a default shortcut
+///   }
+/// }
+/// ```
+///
+/// Rectangle reads its settings at launch: quit and reopen it after an apply that changes them. It needs the
+/// Accessibility permission (System Settings → Privacy & Security → Accessibility), which macOS doesn't let a
+/// program grant.
+module rig.apps.rectangle
+
+import "../Resource.pkl"
+
+class Rectangle extends Resource.Composite {
+  /// Install the app (see [Resource.App]). False manages only the settings of a Rectangle installed some other way.
+  install: Boolean = true
+
+  /// The pinned download. Rectangle updates itself, so these only matter for a fresh install.
+  version: String = "2.0.5"
+  url: String = "https://github.com/rxhanson/Rectangle/releases/download/v\(version)/Rectangle\(version).dmg"
+  sha256: String = "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c"
+
+  launchOnLogin: Boolean?
+
+  /// Check for updates automatically.
+  automaticUpdates: Boolean?
+
+  /// Allow shortcuts without a modifier key, or with only Shift.
+  allowAnyShortcut: Boolean?
+
+  /// Start from Rectangle's own default shortcuts (true) rather than Spectacle's (false).
+  rectangleDefaults: Boolean?
+
+  /// What repeating a shortcut does, as Rectangle stores it: `0` cycles sizes (halves → thirds → two thirds), `1`
+  /// moves across displays, `2` does nothing, `3` moves across displays and resizes, `4` cycles displays.
+  subsequentExecutionMode: Int(isBetween(0, 4))?
+
+  /// Shortcuts by Rectangle action name (`leftHalf`, `maximize`, `centerThird`, `nextDisplay`, ...: the keys of
+  /// Rectangle's settings export). `null` clears an action's default shortcut; actions not listed keep theirs.
+  shortcuts: Mapping<String, Shortcut?>
+
+  children = new Listing {
+    when (install) {
+      new Resource.App {
+        name = "Rectangle"
+        url = appUrl
+        sha256 = appSha256
+        teamId = "XSYZ3E4B7D"
+        version = appVersion
+      }
+    }
+    when (launchOnLogin != null) { pref("launchOnLogin", launchOnLogin) }
+    when (automaticUpdates != null) { pref("SUEnableAutomaticChecks", automaticUpdates) }
+    when (allowAnyShortcut != null) { pref("allowAnyShortcut", allowAnyShortcut) }
+    when (rectangleDefaults != null) { pref("alternateDefaultShortcuts", rectangleDefaults) }
+    when (subsequentExecutionMode != null) { pref("subsequentExecutionMode", subsequentExecutionMode) }
+    for (action, shortcut in shortcuts) {
+      // A cleared shortcut is stored as an empty dict; a missing key falls back to the default.
+      pref(action, shortcut?.stored ?? new Mapping {})
+    }
+  }
+
+  local appUrl = url
+  local appSha256 = sha256
+  local appVersion = version
+
+  local function pref(k: String, v: Any): Resource.Defaults = new {
+    domain = "com.knollsoft.Rectangle"
+    key = k
+    value = v
+    when (install) { dependsOn { "app:Rectangle" } }
+  }
+}
+
+/// A key plus modifiers, e.g. `{ key = "1"; modifiers { "control"; "command" } }` for ⌃⌘1.
+class Shortcut {
+  /// A letter, digit, punctuation key or named key (`"left"`, `"return"`, `"space"`, `"f5"`, ...). For any other
+  /// key, set [keyCode] instead.
+  key: String(keyCodes.containsKey(this))?
+
+  /// The macOS virtual key code, when [key] doesn't name it.
+  keyCode: Int(isBetween(0, 127))? = if (key != null) keyCodes[key] else null
+
+  modifiers: Listing<"control"|"option"|"shift"|"command">(isDistinct)
+
+  hidden stored: Mapping<String, Int> = new {
+    ["keyCode"] = keyCode ?? throw("a Rectangle shortcut needs key or keyCode")
+    ["modifierFlags"] = modifiers.toList().fold(0, (acc, m) -> acc + modifierFlags[m])
+  }
+}
+
+local const modifierFlags: Map<String, Int> = Map(
+  "shift", 131072,
+  "control", 262144,
+  "option", 524288,
+  "command", 1048576
+)
+
+/// macOS virtual key codes (ANSI layout).
+local const keyCodes: Map<String, Int> = Map(
+  "a", 0, "s", 1, "d", 2, "f", 3, "h", 4, "g", 5, "z", 6, "x", 7, "c", 8, "v", 9, "b", 11, "q", 12, "w", 13,
+  "e", 14, "r", 15, "y", 16, "t", 17, "1", 18, "2", 19, "3", 20, "4", 21, "6", 22, "5", 23, "=", 24, "9", 25,
+  "7", 26, "-", 27, "8", 28, "0", 29, "]", 30, "o", 31, "u", 32, "[", 33, "i", 34, "p", 35, "return", 36,
+  "l", 37, "j", 38, "'", 39, "k", 40, ";", 41, "\\", 42, ",", 43, "/", 44, "n", 45, "m", 46, ".", 47,
+  "tab", 48, "space", 49, "`", 50, "delete", 51, "escape", 53,
+  "f5", 96, "f6", 97, "f7", 98, "f3", 99, "f8", 100, "f9", 101, "f11", 103, "f10", 109, "f12", 111,
+  "home", 115, "pageup", 116, "forwarddelete", 117, "f4", 118, "end", 119, "f2", 120, "pagedown", 121, "f1", 122,
+  "left", 123, "right", 124, "down", 125, "up", 126
+)
