@@ -1,6 +1,6 @@
 [package]
 name = "rig-apps"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license.workspace = true
 description = "rig's app installs: download, verify (checksum, code signature, Team ID, Gatekeeper), install"

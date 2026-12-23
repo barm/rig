@@ -1,6 +1,6 @@
 [package]
 name = "rig-dock"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license.workspace = true
 description = "rig's Dock tiles: find, add and update folder tiles in the Dock's persistent-others list"
