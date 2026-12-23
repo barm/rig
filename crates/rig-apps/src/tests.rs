@@ -157,3 +157,40 @@ fn running_check_escapes_the_path() {
     assert!(!is_running(Path::new("/Applications/No Such (App).app")));
     assert_eq!(regex_escape("/A/B (1).app"), "/A/B \\(1\\)\\.app");
 }
+
+fn pids(app: &Path) -> Vec<String> {
+    let out = Command::new("/usr/bin/pgrep").arg("-f").arg(process_pattern(app)).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect()
+}
+
+#[test]
+fn relaunch_restarts_a_running_app_and_leaves_a_closed_one_closed() {
+    let tmp = Tmp::new("relaunch");
+    // Processes report the real path, not the /var symlink.
+    let app = fake_app(&tmp.0.canonicalize().unwrap(), "1.0");
+    // An app that stays open: fake_app's own executable exits at once.
+    let src = tmp.0.join("fake.rs");
+    std::fs::write(&src, "fn main() { std::thread::sleep(std::time::Duration::from_secs(60)) }").unwrap();
+    let exe = app.join("Contents/MacOS/Fake");
+    assert!(Command::new("rustc").arg(&src).arg("-o").arg(&exe).status().unwrap().success());
+    assert!(Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&app).status().unwrap().success());
+
+    assert_eq!(relaunch(&app), Ok(false));
+    assert!(!is_running(&app), "a closed app stays closed");
+
+    let mut child = Command::new(&exe).spawn().unwrap();
+    let old = child.id().to_string();
+    assert_eq!(pids(&app), [old.clone()]);
+    // Reap it as launchd would, so it does not linger as a zombie.
+    let reaper = std::thread::spawn(move || child.wait());
+    assert_eq!(relaunch(&app), Ok(true));
+    reaper.join().unwrap().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !is_running(&app) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let new = pids(&app);
+    let _ = Command::new("/usr/bin/pkill").arg("-f").arg(process_pattern(&app)).status();
+    assert_eq!(new.len(), 1);
+    assert_ne!(new[0], old);
+}

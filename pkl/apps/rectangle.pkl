@@ -14,7 +14,7 @@
 /// }
 /// ```
 ///
-/// Rectangle reads its settings at launch: quit and reopen it after an apply that changes them. It needs the
+/// Rectangle reads its settings at launch, so it is relaunched after an apply that changes them. It needs the
 /// Accessibility permission (System Settings → Privacy & Security → Accessibility), which macOS doesn't let a
 /// program grant.
 module rig.apps.rectangle
@@ -79,6 +79,7 @@ class Rectangle extends Resource.Composite {
     key = k
     value = v
     when (install) { dependsOn { "app:Rectangle" } }
+    effects { "relaunch:Rectangle" }
   }
 }
 

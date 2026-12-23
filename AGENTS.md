@@ -16,4 +16,4 @@ Declarative Mac configuration: Pkl configs → JSON IR → Rust engine (plan, ap
 
 Tests must not change real user settings: preference tests use a throwaway domain (`dev.rig.test.*`) and delete it;
 engine tests use temp dirs and `RIG_STATE_DIR`; `dock-folder` tests point its hidden `domain` at a throwaway domain,
-and test configs that get applied must not carry `restart:` effects (they would restart the real process). `cargo fmt` touched files before committing. Land changes via PRs off main.
+and test configs that get applied must not carry `restart:` or `relaunch:` effects (they would restart the real process). `cargo fmt` touched files before committing. Land changes via PRs off main.

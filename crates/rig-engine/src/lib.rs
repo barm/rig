@@ -274,6 +274,7 @@ fn run_effect(effect: &Effect, env: &Env) -> Result<(), String> {
     let status = match effect {
         // killall exits 1 when the process is not running, which is fine.
         Effect::Restart(p) => std::process::Command::new("/usr/bin/killall").arg(p).stderr(std::process::Stdio::null()).status().map(|_| true),
+        Effect::Relaunch(name) => return rig_apps::relaunch(&Path::new("/Applications").join(format!("{name}.app"))).map(|_| ()),
         Effect::ActivateSettings => std::process::Command::new("/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings")
             .arg("-u")
             .env("HOME", &env.home)

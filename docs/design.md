@@ -60,7 +60,8 @@ each value was before `rig` first changed it, so removal can restore it:
 - `command`: run `undo` if given.
 
 **Effects** (deduplicated, run after apply if any resource asking for them changed): `restart:<Process>`
-(`killall`), `activate-settings` (`activateSettings -u`, makes input-device prefs take effect without logout),
+(`killall`), `relaunch:<App>` (quit and reopen an app that reads its settings at launch, if it is running),
+`activate-settings` (`activateSettings -u`, makes input-device prefs take effect without logout),
 `logout` (printed as a notice).
 
 **Root.** `rig` runs as your user. Root-only actions (later: `pmset`, PKG installs) will be batched into one `sudo`

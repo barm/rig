@@ -8,9 +8,11 @@ module rig.Resource
 /// A follow-up step, run once after apply if any resource asking for it changed.
 ///
 /// - `restart:<Process>`: `killall` it so it rereads its preferences (Dock, Finder, SystemUIServer).
+/// - `relaunch:<App>`: quit `/Applications/<App>.app` and open it again, for apps that read their settings at launch.
+///   Does nothing if it isn't running. For menu bar apps and the like, not apps with unsaved documents.
 /// - `activate-settings`: make input-device preferences take effect without logging out.
 /// - `logout`: tell the user to log out.
-typealias Effect = "activate-settings"|"logout"|String(startsWith("restart:"))
+typealias Effect = "activate-settings"|"logout"|String(startsWith("restart:"))|String(startsWith("relaunch:"))
 
 abstract class Resource {
   /// Follow-up steps to run once after apply if this resource (or, for a composite, any child) changed.

@@ -212,6 +212,9 @@ pub enum Updates {
 pub enum Effect {
     /// `killall <process>` so it rereads its preferences (Dock, Finder, SystemUIServer, ...).
     Restart(String),
+    /// Quit `/Applications/<name>.app` and open it again, for apps that read their settings at launch and that macOS
+    /// does not reopen by itself. Does nothing when the app is not running.
+    Relaunch(String),
     /// `activateSettings -u`: input-device preferences take effect without logging out.
     ActivateSettings,
     /// Tell the user a logout is needed.
@@ -223,20 +226,24 @@ impl Effect {
         match s {
             "activate-settings" => Ok(Effect::ActivateSettings),
             "logout" => Ok(Effect::Logout),
-            _ => match s.strip_prefix("restart:") {
-                Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '.' || c == '-' || c == '_') => {
-                    Ok(Effect::Restart(p.to_string()))
-                }
-                _ => Err(format!("unknown effect {s:?} (expected restart:<Process>, activate-settings or logout)")),
+            _ => match s.split_once(':') {
+                Some(("restart", p)) if is_plain_name(p) => Ok(Effect::Restart(p.to_string())),
+                Some(("relaunch", p)) if is_plain_name(p) => Ok(Effect::Relaunch(p.to_string())),
+                _ => Err(format!("unknown effect {s:?} (expected restart:<Process>, relaunch:<App>, activate-settings or logout)")),
             },
         }
     }
+}
+
+fn is_plain_name(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '-' | '_'))
 }
 
 impl fmt::Display for Effect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Effect::Restart(p) => write!(f, "restart {p}"),
+            Effect::Relaunch(p) => write!(f, "relaunch {p} if it is running"),
             Effect::ActivateSettings => write!(f, "activate input settings"),
             Effect::Logout => write!(f, "log out to finish"),
         }
@@ -292,5 +299,8 @@ mod tests {
                 .is_ok()
         );
         assert!(Effect::parse("restart:Dock; rm -rf /").is_err());
+        assert!(Effect::parse("relaunch:").is_err());
+        assert!(Effect::parse("relaunch:../Evil").is_err());
+        assert_eq!(Effect::parse("relaunch:Some App"), Ok(Effect::Relaunch("Some App".into())));
     }
 }

@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// An app bundle on disk.
 #[derive(Debug, Clone, PartialEq)]
@@ -242,8 +243,51 @@ pub fn trash(path: &Path, home: &Path) -> Result<PathBuf, String> {
 
 /// Whether a process is running from inside the bundle at `path`.
 pub fn is_running(path: &Path) -> bool {
-    let pattern = format!("^{}/Contents/", regex_escape(&path.to_string_lossy()));
-    Command::new("/usr/bin/pgrep").arg("-f").arg(pattern).stdout(Stdio::null()).status().is_ok_and(|s| s.success())
+    Command::new("/usr/bin/pgrep").arg("-f").arg(process_pattern(path)).stdout(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
+/// Quits the app at `path` and opens it again in the background, so it rereads its settings. `Ok(false)` if it was
+/// not running, in which case it stays closed. An app that has not quit after ten seconds is left alone.
+///
+/// Quits with SIGTERM: a quit Apple event would need the user's permission to control the app.
+pub fn relaunch(path: &Path) -> Result<bool, String> {
+    if !is_running(path) {
+        return Ok(false);
+    }
+    // Exits 1 when the app quit in the meantime, which is fine.
+    let _ = Command::new("/usr/bin/pkill").arg("-f").arg(process_pattern(path)).status();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while is_running(path) {
+        if Instant::now() > deadline {
+            return Err(format!("{} did not quit; quit and reopen it yourself", path.display()));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // Launch Services can lag behind the process exiting: until it catches up, `open` fails (error -600) or
+    // succeeds without starting anything. Keep trying until the app is really running.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let opened = run(Command::new("/usr/bin/open").arg("-g").arg(path), "open");
+        for _ in 0..10 {
+            if opened.is_err() || is_running(path) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if is_running(path) {
+            return Ok(true);
+        }
+        if Instant::now() > deadline {
+            let why = opened.err().unwrap_or_else(|| "it did not start".into());
+            return Err(format!("{} quit but did not reopen ({why}); open it yourself", path.display()));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// Matches the command line of every process started from inside the bundle, for `pgrep -f`.
+fn process_pattern(path: &Path) -> String {
+    format!("^{}/Contents/", regex_escape(&path.to_string_lossy()))
 }
 
 fn regex_escape(s: &str) -> String {
