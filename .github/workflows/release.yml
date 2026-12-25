@@ -21,6 +21,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 10
     permissions:
       contents: write # create the release
       id-token: write # sign the build provenance attestation
