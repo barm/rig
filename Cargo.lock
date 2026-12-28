@@ -249,6 +249,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rig-auth"
+version = "0.3.0"
+
+[[package]]
 name = "rig-dock"
 version = "0.3.0"
 dependencies = [
@@ -260,6 +264,7 @@ name = "rig-engine"
 version = "0.3.0"
 dependencies = [
  "rig-apps",
+ "rig-auth",
  "rig-dock",
  "rig-model",
  "rig-prefs",

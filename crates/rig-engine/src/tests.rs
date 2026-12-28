@@ -194,6 +194,22 @@ fn password_commands_fail_cleanly_without_a_terminal() {
     assert!(err.contains("no terminal"), "{err}");
 }
 
+#[test]
+fn a_failure_names_the_steps_it_skipped() {
+    let sb = Sandbox::new("skipped");
+    let config = sb.config(
+        r#"{"resources":[
+          {"kind":"command","id":"one","check":"test -f ~/one","apply":"touch ~/one"},
+          {"kind":"command","id":"two","check":"false","apply":"false"},
+          {"kind":"command","id":"three","check":"test -f ~/three","apply":"touch ~/three"}
+        ]}"#,
+    );
+    let report = apply(plan(&config, &sb.env).unwrap(), &sb.env).unwrap();
+    assert_eq!(report.applied, ["one"]);
+    assert_eq!(report.failed.unwrap().0, "two");
+    assert_eq!(report.skipped, ["three"]);
+}
+
 fn dock_tiles(sb: &Sandbox) -> Vec<Value> {
     rig_dock::tiles(rig_prefs::read(&sb.domain, rig_dock::KEY, Scope::ANY_HOST).as_ref())
 }
