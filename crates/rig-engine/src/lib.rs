@@ -189,8 +189,10 @@ pub fn plan(config: &Config, env: &Env) -> Result<Plan, String> {
 pub struct Report {
     pub applied: Vec<String>,
     pub effects: Vec<(Effect, Result<(), String>)>,
-    /// The step that failed, if any. Steps after it were not attempted.
+    /// The step that failed, if any.
     pub failed: Option<(String, String)>,
+    /// The steps after the one that failed, which were not attempted.
+    pub skipped: Vec<String>,
 }
 
 /// Carries out a plan. Saves the ledger after every step; on a failure stops, but still runs the effects of the
@@ -200,7 +202,8 @@ pub fn apply(plan: Plan, env: &Env) -> Result<Report, String> {
     let mut report = Report::default();
     let mut effects = BTreeSet::new();
 
-    for step in plan.steps {
+    let mut steps = plan.steps.into_iter();
+    for step in steps.by_ref() {
         let result = match &step.op {
             Op::Apply { resource, observed } => providers::apply(&step.id, &resource.action, observed, env).map(|prior| {
                 // Keep the state from before rig first touched it.
@@ -223,6 +226,8 @@ pub fn apply(plan: Plan, env: &Env) -> Result<Report, String> {
             }
         }
     }
+
+    report.skipped = steps.map(|step| step.id).collect();
 
     // Unchanged resources that rig already manages: refresh their stored definition (e.g. new effects).
     if report.failed.is_none() {

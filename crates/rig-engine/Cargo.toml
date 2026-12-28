@@ -10,5 +10,6 @@ rig-model = { path = "../rig-model" }
 rig-prefs = { path = "../rig-prefs" }
 rig-apps = { path = "../rig-apps" }
 rig-dock = { path = "../rig-dock" }
+rig-auth = { path = "../rig-auth" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

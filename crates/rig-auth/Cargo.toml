@@ -1,0 +1,6 @@
+[package]
+name = "rig-auth"
+version = "0.3.0"
+edition = "2024"
+license.workspace = true
+description = "Checks an account's password with macOS (PAM)"

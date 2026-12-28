@@ -92,7 +92,10 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
             if let Some((id, err)) = report.failed {
-                bail!("{id}: {err}\nStopped; later steps were not attempted.");
+                match report.skipped.len() {
+                    0 => bail!("{id}: {err}"),
+                    n => bail!("{id}: {err}\nStopped, so {n} more not attempted: {}.", report.skipped.join(", ")),
+                }
             }
         }
         Cmd::Adopt { config } => {
