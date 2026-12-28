@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "rig"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -243,25 +243,25 @@ dependencies = [
 
 [[package]]
 name = "rig-apps"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "rig-auth"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "rig-dock"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rig-model",
 ]
 
 [[package]]
 name = "rig-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rig-apps",
  "rig-auth",
@@ -274,14 +274,14 @@ dependencies = [
 
 [[package]]
 name = "rig-eval"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rig-model",
 ]
 
 [[package]]
 name = "rig-model"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "rig-prefs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "core-foundation",
  "core-foundation-sys",
