@@ -15,10 +15,10 @@ class Vicinae extends Resource.Composite {
     // Pasting into apps needs Accessibility, granted by hand on each Mac; it doesn't need Full Disk Access.
     new Resource.App {
       name = "Vicinae"
-      url = "https://github.com/vicinaehq/vicinae/releases/download/v0.31.2/Vicinae.dmg"
-      sha256 = "845c0c40ca85c0c2327ee3d7eef669c8ce4e824b24c555bb21d0f1d8f1339820"
+      url = "https://github.com/vicinaehq/vicinae/releases/download/v0.31.3/Vicinae.dmg"
+      sha256 = "ad9f28b6be008ad76437ee7f0cbfc4969631e19825fa60a1df519028ec321a68"
       teamId = "GAKKWN484D"
-      version = "0.31.2"
+      version = "0.31.3"
     }
     new loginItem.LoginItem { app = "Vicinae" }
     when (replaceSpotlight) {
