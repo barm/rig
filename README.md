@@ -45,6 +45,27 @@ gh attestation verify rig-aarch64-apple-darwin.tar.gz --repo barm/rig   # option
 Download with `curl`, not a browser: the binary is not notarized yet, so Gatekeeper blocks a browser download.
 Or build from source with `cargo install --locked --path .`.
 
+## Modules
+
+Imported as `modulepath:/rig/...`; the options are documented in each file.
+
+| Module | What it does |
+|---|---|
+| `macos/dock`, `finder`, `input`, `keyboard`, `screenshots` | macOS's own settings |
+| `macos/loginItem` | open an app at every login |
+| `macos/lockAtLogin` | log in automatically, then lock the screen |
+| `macos/menuBarHostname` | the Mac's name in the menu bar, through SwiftBar |
+| `shell` | `~/.zshrc` with plugins, aliases and a starship prompt |
+| `apps/rectangle` | the Rectangle window manager and its shortcuts |
+| `apps/vicinae` | the Vicinae launcher, optionally in place of Spotlight |
+| `apps/unnaturalScrollWheels` | traditional scrolling for mouse wheels, natural for the trackpad |
+| `apps/antigravity` | the Antigravity CLI, `agy` |
+
+- **`shell`** replaces `~/.zshrc`; rig backs up the old one, and puts it back if you remove the module.
+- **`macos/menuBarHostname`:** open SwiftBar once after the first apply, or log out and in.
+- **`apps/unnaturalScrollWheels`** and pasting from **`apps/vicinae`** need the Accessibility permission (System
+  Settings → Privacy & Security → Accessibility), which macOS doesn't let a program grant.
+
 ## Requirements
 
 - macOS, Rust (to build)

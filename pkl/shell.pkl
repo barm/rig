@@ -1,0 +1,59 @@
+/// zsh.
+module rig.shell
+
+import "Resource.pkl"
+
+/// `~/.zshrc`, and the starship prompt's config. It uses starship and the zsh-autosuggestions, zsh-syntax-highlighting
+/// and zsh-completions plugins when a Nix profile has them. An existing `~/.zshrc` is backed up, and put back if this
+/// is removed.
+class Shell extends Resource.Composite {
+  /// Aliases, by name.
+  aliases: Mapping<String, String> = new {}
+
+  /// Extra lines at the end of `~/.zshrc`.
+  extra: String = ""
+
+  /// The starship prompt's `~/.config/starship.toml`; null leaves that file alone.
+  starship: String? = null
+
+  local starshipConfig = starship
+
+  local aliasLines = aliases.toMap().entries.map((e) -> "alias \(e.key)='\(e.value)'").join("\n")
+
+  children = new Listing {
+    new Resource.File {
+      path = "~/.zshrc"
+      content = #"""
+        # Written by rig; edit it in your rig config.
+
+        # User-level installs (e.g. the Antigravity CLI) go in ~/.local/bin.
+        export PATH="$HOME/.local/bin:$PATH"
+
+        # The Nix profile with the tools package: plain Nix, or nix-darwin's system profile.
+        for p in "$HOME/.nix-profile" /run/current-system/sw; do
+          if [ -d "$p/share/zsh-autosuggestions" ]; then nix_share="$p/share"; break; fi
+        done
+
+        [ -n "$nix_share" ] && fpath=("$nix_share/zsh/site-functions" $fpath)
+        # Nix profile dirs trip compinit's insecure-directory check; trust them (-u).
+        autoload -U compinit && compinit -u
+
+        command -v starship >/dev/null && eval "$(starship init zsh)"
+
+        \#(aliasLines)
+
+        if [ -n "$nix_share" ]; then
+          source "$nix_share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+          # syntax-highlighting must be sourced last
+          source "$nix_share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+        fi
+        unset p nix_share
+        \#(extra)
+
+        """#
+    }
+    when (starshipConfig != null) {
+      new Resource.File { path = "~/.config/starship.toml"; content = starshipConfig }
+    }
+  }
+}

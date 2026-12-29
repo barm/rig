@@ -1,0 +1,37 @@
+/// Open an app at every login.
+module rig.macos.loginItem
+
+import "../Resource.pkl"
+
+/// A LaunchAgent that opens [app] at login, for apps whose own launch-at-login switch only works from their window.
+/// The app itself must be a resource too (`Resource.App`), with the same name.
+class LoginItem extends Resource.Composite {
+  /// The app's name, as in /Applications.
+  app: String
+
+  /// The LaunchAgent is `local.<id>.login`.
+  id: String = app.toLowerCase()
+
+  local appName = app
+  local agentId = id
+
+  children = new Listing {
+    new Resource.File {
+      path = "~/Library/LaunchAgents/local.\(agentId).login.plist"
+      content = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>Label</key><string>local.\(agentId).login</string>
+          <key>ProgramArguments</key>
+          <array><string>/usr/bin/open</string><string>-a</string><string>\(appName)</string></array>
+          <key>RunAtLoad</key><true/>
+        </dict>
+        </plist>
+
+        """
+      dependsOn { "app:\(appName)" }
+    }
+  }
+}

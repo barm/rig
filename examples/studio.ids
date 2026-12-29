@@ -24,4 +24,25 @@ defaults:com.knollsoft.Rectangle:centerHalf
 directory:~/Desktop/Screenshots
 defaults:com.apple.screencapture:location
 defaults:com.apple.screencapture:show-thumbnail
+file:~/.zshrc
+file:~/.config/starship.toml
+app:Vicinae
+file:~/Library/LaunchAgents/local.vicinae.login.plist
+command:spotlight-shortcut-off
+app:UnnaturalScrollWheels
+defaults:com.theron.UnnaturalScrollWheels:InvertVerticalScroll
+defaults:com.theron.UnnaturalScrollWheels:InvertHorizontalScroll
+defaults:com.theron.UnnaturalScrollWheels:DisableScrollAccel
+defaults:com.theron.UnnaturalScrollWheels:ScrollLines
+defaults:com.theron.UnnaturalScrollWheels:ShowMenuBarIcon
+file:~/Library/LaunchAgents/local.unnaturalscrollwheels.login.plist
+command:antigravity-cli
+app:SwiftBar
+directory:~/Library/Application Support/SwiftBar/Plugins
+defaults:com.ameba.SwiftBar:PluginDirectory
+file:~/Library/Application Support/SwiftBar/Plugins/hostname.1m.sh
+file:~/Library/LaunchAgents/local.swiftbar.login.plist
+file:~/Library/LaunchAgents/local.lock-at-login.plist
+command:autologin-me
+command:screen-lock-immediate
 defaults:com.apple.menuextra.clock:ShowSeconds
