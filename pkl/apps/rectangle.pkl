@@ -25,7 +25,7 @@ class Rectangle extends Resource.Composite {
   /// Install the app (see [Resource.App]). False manages only the settings of a Rectangle installed some other way.
   install: Boolean = true
 
-  /// The pinned download. Rectangle updates itself, so these only matter for a fresh install.
+  /// The download, and the oldest version to keep: Rectangle updates itself, and rig updates a copy older than this.
   version: String = "2.0.5"
   url: String = "https://github.com/rxhanson/Rectangle/releases/download/v\(version)/Rectangle\(version).dmg"
   sha256: String = "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c"
@@ -57,6 +57,7 @@ class Rectangle extends Resource.Composite {
         sha256 = appSha256
         teamId = "XSYZ3E4B7D"
         version = appVersion
+        reopen = true
       }
     }
     when (launchOnLogin != null) { pref("launchOnLogin", launchOnLogin) }

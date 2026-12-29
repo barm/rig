@@ -26,7 +26,8 @@ that depends on it, so the tool can be shared without sharing your setup. See [d
 
 Status: early. Supports preferences (`defaults`), files, directories, symlinks, guarded commands, apps and folders in the Dock,
 with plan, apply and restore-on-removal. An app is installed from a pinned download (DMG or ZIP) only after its checksum, code
-signature, Team ID and Gatekeeper check pass; removing it from the config moves it to the Trash if rig installed it.
+signature, Team ID and Gatekeeper check pass. An installed app older than the config's version is updated the same way, and
+a newer one is left alone (`updates = "pinned"` keeps exactly that version). Removing it from the config moves it to the Trash if rig installed it.
 A Dock folder (`new Resource.DockFolder { path = "~/Desktop/Screenshots" }`, or `folders` on `dock.Dock`) is added
 next to Downloads without touching the Dock's other folders. `screenshots.Screenshots { location = "~/Desktop/Screenshots" }`
 creates the folder before pointing screenshots at it.

@@ -77,7 +77,7 @@ repo). Only `rig update [name]` changes versions, showing the diff first. Backen
 - **nix** (command-line tools): `rig` generates a small flake pinned to one nixpkgs commit; you never write Nix.
 - **brew**: fallback, shown as *floating* in the plan.
 
-Apps that update themselves: `updates = "self"` (lock is the minimum for fresh installs) or `"pinned"` (also turns
+Apps that update themselves: `updates = "self"` (the version is a minimum: older copies are updated, newer ones left alone) or `"pinned"` (also turns
 off the app's update checks).
 
 ## Why Pkl

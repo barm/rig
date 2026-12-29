@@ -171,6 +171,17 @@ pub fn unpack(archive: &Path, scratch: &Path) -> Result<Unpacked, String> {
     Ok(Unpacked { root: mount.clone(), mount: Some(mount), scratch: scratch.to_path_buf() })
 }
 
+/// Whether version `a` is older than `b`, comparing dotted numbers (`1.9` < `1.10`, `2` = `2.0`). `None` if either has
+/// anything else in it (`2.0b3`), since there is no telling how that app orders its versions.
+pub fn is_older(a: &str, b: &str) -> Option<bool> {
+    let parse = |v: &str| v.split('.').map(|n| n.parse::<u64>().ok()).collect::<Option<Vec<_>>>();
+    let (mut a, mut b) = (parse(a)?, parse(b)?);
+    let len = a.len().max(b.len());
+    a.resize(len, 0);
+    b.resize(len, 0);
+    Some(a < b)
+}
+
 /// Finds `<name>.app` at the top of an unpacked download (or one level down, for ZIPs that wrap it in a folder).
 pub fn find_app(root: &Path, name: &str) -> Result<PathBuf, String> {
     let want = format!("{name}.app");
@@ -248,9 +259,27 @@ pub fn is_running(path: &Path) -> bool {
 
 /// Quits the app at `path` and opens it again in the background, so it rereads its settings. `Ok(false)` if it was
 /// not running, in which case it stays closed. An app that has not quit after ten seconds is left alone.
-///
-/// Quits with SIGTERM: a quit Apple event would need the user's permission to control the app.
 pub fn relaunch(path: &Path) -> Result<bool, String> {
+    if !quit(path)? {
+        return Ok(false);
+    }
+    open(path)?;
+    Ok(true)
+}
+
+/// Like [install], for an app that may be running: quits it first and opens the new one after. An app that was closed
+/// stays closed. If installing fails, whatever is still at `dest` is opened again.
+pub fn install_and_reopen(app: &Path, dest: &Path, home: &Path) -> Result<(), String> {
+    let was_running = quit(dest)?;
+    let installed = install(app, dest, home);
+    let opened = if was_running { open(dest) } else { Ok(()) };
+    installed.and(opened)
+}
+
+/// Quits the app at `path` and waits until it is gone. `Ok(false)` if it was not running.
+///
+/// Uses SIGTERM: a quit Apple event would need the user's permission to control the app.
+fn quit(path: &Path) -> Result<bool, String> {
     if !is_running(path) {
         return Ok(false);
     }
@@ -263,6 +292,11 @@ pub fn relaunch(path: &Path) -> Result<bool, String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+    Ok(true)
+}
+
+/// Opens the app at `path` in the background, just after it quit.
+fn open(path: &Path) -> Result<(), String> {
     // Launch Services can lag behind the process exiting: until it catches up, `open` fails (error -600) or
     // succeeds without starting anything. Keep trying until the app is really running.
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -275,7 +309,7 @@ pub fn relaunch(path: &Path) -> Result<bool, String> {
             std::thread::sleep(Duration::from_millis(100));
         }
         if is_running(path) {
-            return Ok(true);
+            return Ok(());
         }
         if Instant::now() > deadline {
             let why = opened.err().unwrap_or_else(|| "it did not start".into());

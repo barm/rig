@@ -7,18 +7,26 @@ import "../macos/loginItem.pkl"
 /// [Vicinae](https://github.com/vicinaehq/vicinae), a launcher with clipboard history, opened at every login. Its own
 /// settings (`~/.config/vicinae/settings.json`) aren't managed here.
 class Vicinae extends Resource.Composite {
+  /// The download, and the oldest version to keep: Vicinae updates itself, and rig updates a copy older than this. Set
+  /// both to move to a newer version.
+  version: String = "0.31.3"
+  sha256: String = "ad9f28b6be008ad76437ee7f0cbfc4969631e19825fa60a1df519028ec321a68"
+
   /// Turn off Spotlight's Cmd-Space, so that Vicinae can have it.
   replaceSpotlight: Boolean = false
 
+  local appVersion = version
+  local appSha256 = sha256
+
   children = new Listing {
-    // Vicinae, the launcher and clipboard history. It updates itself, so the pin only matters for a fresh install.
     // Pasting into apps needs Accessibility, granted by hand on each Mac; it doesn't need Full Disk Access.
     new Resource.App {
       name = "Vicinae"
-      url = "https://github.com/vicinaehq/vicinae/releases/download/v0.31.3/Vicinae.dmg"
-      sha256 = "ad9f28b6be008ad76437ee7f0cbfc4969631e19825fa60a1df519028ec321a68"
+      url = "https://github.com/vicinaehq/vicinae/releases/download/v\(appVersion)/Vicinae.dmg"
+      sha256 = appSha256
       teamId = "GAKKWN484D"
-      version = "0.31.3"
+      version = appVersion
+      reopen = true
     }
     new loginItem.LoginItem { app = "Vicinae" }
     when (replaceSpotlight) {

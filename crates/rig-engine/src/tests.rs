@@ -334,3 +334,19 @@ fn expand_home_writes_an_absolute_path_and_restores_on_removal() {
     sb.converge(&sb.config(r#"{"resources":[]}"#));
     assert_eq!(rig_prefs::read(&sb.domain, "location", Scope::ANY_HOST), None);
 }
+
+#[test]
+fn a_self_updating_app_is_updated_but_never_put_back() {
+    let sb = Sandbox::new("app-versions");
+    let change = |installed: &str, updates: &str| {
+        let json = r#"{"resources":[{"kind":"app","id":"app:R","name":"R","path":"~/R.app","url":"https://x/R.dmg","sha256":"s","teamId":"T","version":"1.10","updates":"UPDATES"}]}"#;
+        let config = sb.config(&json.replace("UPDATES", updates));
+        let app = rig_apps::Installed { version: installed.into(), bundle_id: None, team_id: Some("T".into()) };
+        providers::diff(&config.resources[0].action, &Observed::App(Some(app)), &sb.env).unwrap()
+    };
+    assert_eq!(change("1.9", "self").as_deref(), Some("version 1.9 → 1.10 (old one to the Trash)"));
+    assert_eq!(change("1.10", "self"), None);
+    assert_eq!(change("1.11", "self"), None, "it updated itself past the config");
+    assert_eq!(change("1.9b2", "self"), None, "no telling which is newer");
+    assert!(change("1.11", "pinned").is_some());
+}

@@ -155,8 +155,9 @@ pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<St
                     i.team_id.as_deref().map(|t| format!("Team ID {t}")).unwrap_or_else(|| "no team".into())
                 ));
             }
-            Some(_) if *updates == Updates::SelfUpdate => None,
             Some(i) if i.version == *version => None,
+            // Never back to an older version: the app updated itself past the config.
+            Some(i) if *updates == Updates::SelfUpdate && rig_apps::is_older(&i.version, version) != Some(true) => None,
             Some(i) => Some(format!("version {} → {version} (old one to the Trash)", i.version)),
         },
         (Action::DockFolder { .. }, Observed::DockTile(tile)) => {
@@ -178,12 +179,12 @@ pub fn diff(action: &Action, observed: &Observed, env: &Env) -> Result<Option<St
 
 /// Downloads, verifies and installs an app. Returns whether something was installed at the path before.
 fn install_app(id: &str, action: &Action, env: &Env) -> Result<bool, String> {
-    let Action::App { name, path, url, sha256, team_id, version, .. } = action else {
+    let Action::App { name, path, url, sha256, team_id, version, reopen, .. } = action else {
         return Err("internal error: not an app".into());
     };
     let dest = env.expand(path);
     let preexisting = std::fs::symlink_metadata(&dest).is_ok();
-    if preexisting && rig_apps::is_running(&dest) {
+    if preexisting && !reopen && rig_apps::is_running(&dest) {
         return Err(format!("{name} is running; quit it and apply again"));
     }
     let archive = rig_apps::fetch(url, sha256, &env.state_dir.join("downloads"))?;
@@ -195,7 +196,11 @@ fn install_app(id: &str, action: &Action, env: &Env) -> Result<bool, String> {
         return Err(format!("the download contains {name} {}, but the config says {version}", found.version));
     }
     rig_apps::verify(&app, team_id)?;
-    rig_apps::install(&app, &dest, &env.home)?;
+    if *reopen {
+        rig_apps::install_and_reopen(&app, &dest, &env.home)?;
+    } else {
+        rig_apps::install(&app, &dest, &env.home)?;
+    }
     Ok(preexisting)
 }
 

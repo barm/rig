@@ -105,6 +105,9 @@ pub enum Action {
         version: String,
         #[serde(default)]
         updates: Updates,
+        /// Quit the app and open it again when replacing it while it runs; otherwise the apply stops and asks.
+        #[serde(default)]
+        reopen: bool,
     },
     /// A folder pinned in the Dock (next to Downloads), merged into `persistent-others` without touching other
     /// tiles. `~/` is expanded; the folder is created if missing.
@@ -198,8 +201,7 @@ pub enum DockSort {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Updates {
-    /// The app updates itself; any installed version from the right team counts. The pinned download is only
-    /// used for a fresh install.
+    /// The app updates itself, so the pinned version is a minimum: rig replaces an older one and leaves a newer one.
     #[default]
     #[serde(rename = "self")]
     SelfUpdate,
