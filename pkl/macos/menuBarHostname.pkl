@@ -25,6 +25,7 @@ class MenuBarHostname extends Resource.Composite {
       sha256 = "fcdec490782d6587046304044951c63de49ac422fc63892a6fab2dd7bc70c0cd"
       teamId = "X93LWC49WV"
       version = "2.1.1"
+      reopen = true
     }
     new Resource.Directory { path = folder }
     new Resource.Defaults {

@@ -101,9 +101,13 @@ class App extends Action {
   /// The version in the download (`CFBundleShortVersionString`).
   version: String
 
-  /// `"self"`: the app updates itself, so any installed version from [teamId] matches and the download is only
-  /// used for fresh installs. `"pinned"`: rig keeps exactly [version].
+  /// `"self"`: the app updates itself, so [version] is a minimum. rig replaces an older one and leaves a newer one
+  /// alone, as well as one whose version isn't just dotted numbers. `"pinned"`: rig keeps exactly [version].
   updates: "self" | "pinned" = "self"
+
+  /// If the app is running when rig replaces it, quit it and open it again. False stops the apply and asks you to quit
+  /// it: for apps with work to lose.
+  reopen: Boolean = false
 
   id = "app:\(name)"
 }

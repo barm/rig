@@ -163,17 +163,56 @@ fn pids(app: &Path) -> Vec<String> {
     String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect()
 }
 
+/// `<dir>/Fake.app` that stays open when run: fake_app's own executable exits at once.
+fn lasting_app(dir: &Path, version: &str) -> PathBuf {
+    let app = fake_app(dir, version);
+    let src = dir.join("fake.rs");
+    std::fs::write(&src, "fn main() { std::thread::sleep(std::time::Duration::from_secs(60)) }").unwrap();
+    assert!(Command::new("rustc").arg(&src).arg("-o").arg(app.join("Contents/MacOS/Fake")).status().unwrap().success());
+    assert!(Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&app).status().unwrap().success());
+    app
+}
+
+#[test]
+fn compares_versions() {
+    for (a, b, older) in [("0.31.2", "0.31.3", true), ("1.9", "1.10", true), ("0.31.3", "0.31.3", false), ("1.0.2", "1.0.0", false), ("2", "2.0", false)] {
+        assert_eq!(is_older(a, b), Some(older), "{a} < {b}");
+    }
+    assert_eq!(is_older("2.0b3", "2.0"), None);
+    assert_eq!(is_older("1.0", ""), None);
+}
+
+#[test]
+fn updating_a_running_app_reopens_it_and_a_closed_one_stays_closed() {
+    let tmp = Tmp::new("reopen");
+    let root = tmp.0.canonicalize().unwrap();
+    let (home, dest) = (root.join("home"), root.join("Applications/Fake.app"));
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    install(&lasting_app(&root.join("v1"), "1.0"), &dest, &home).unwrap();
+    let v2 = lasting_app(&root.join("v2"), "2.0");
+
+    install_and_reopen(&v2, &dest, &home).unwrap();
+    assert!(!is_running(&dest), "a closed app stays closed");
+
+    let mut child = Command::new(dest.join("Contents/MacOS/Fake")).spawn().unwrap();
+    let old = child.id().to_string();
+    let reaper = std::thread::spawn(move || child.wait());
+    let result = install_and_reopen(&lasting_app(&root.join("v3"), "3.0"), &dest, &home);
+    let new = pids(&dest);
+    let _ = Command::new("/usr/bin/pkill").arg("-f").arg(process_pattern(&dest)).status();
+    result.unwrap();
+    reaper.join().unwrap().unwrap();
+    assert_eq!(inspect(&dest).unwrap().unwrap().version, "3.0");
+    assert_eq!(new.len(), 1);
+    assert_ne!(new[0], old);
+}
+
 #[test]
 fn relaunch_restarts_a_running_app_and_leaves_a_closed_one_closed() {
     let tmp = Tmp::new("relaunch");
     // Processes report the real path, not the /var symlink.
-    let app = fake_app(&tmp.0.canonicalize().unwrap(), "1.0");
-    // An app that stays open: fake_app's own executable exits at once.
-    let src = tmp.0.join("fake.rs");
-    std::fs::write(&src, "fn main() { std::thread::sleep(std::time::Duration::from_secs(60)) }").unwrap();
+    let app = lasting_app(&tmp.0.canonicalize().unwrap(), "1.0");
     let exe = app.join("Contents/MacOS/Fake");
-    assert!(Command::new("rustc").arg(&src).arg("-o").arg(&exe).status().unwrap().success());
-    assert!(Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&app).status().unwrap().success());
 
     assert_eq!(relaunch(&app), Ok(false));
     assert!(!is_running(&app), "a closed app stays closed");

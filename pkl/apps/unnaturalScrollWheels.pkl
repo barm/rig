@@ -39,6 +39,7 @@ class UnnaturalScrollWheels extends Resource.Composite {
       version = "1.4.2"
       // It has no updater of its own, so rig keeps it at this version.
       updates = "pinned"
+      reopen = true
     }
     setting("InvertVerticalScroll", invertVertical)
     setting("InvertHorizontalScroll", invertHorizontal)
