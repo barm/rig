@@ -1,0 +1,36 @@
+/// The Vicinae launcher.
+module rig.apps.vicinae
+
+import "../Resource.pkl"
+import "../macos/loginItem.pkl"
+
+/// [Vicinae](https://github.com/vicinaehq/vicinae), a launcher with clipboard history, opened at every login. Its own
+/// settings (`~/.config/vicinae/settings.json`) aren't managed here.
+class Vicinae extends Resource.Composite {
+  /// Turn off Spotlight's Cmd-Space, so that Vicinae can have it.
+  replaceSpotlight: Boolean = false
+
+  children = new Listing {
+    // Vicinae, the launcher and clipboard history. It updates itself, so the pin only matters for a fresh install.
+    // Pasting into apps needs Accessibility, granted by hand on each Mac; it doesn't need Full Disk Access.
+    new Resource.App {
+      name = "Vicinae"
+      url = "https://github.com/vicinaehq/vicinae/releases/download/v0.31.2/Vicinae.dmg"
+      sha256 = "845c0c40ca85c0c2327ee3d7eef669c8ce4e824b24c555bb21d0f1d8f1339820"
+      teamId = "GAKKWN484D"
+      version = "0.31.2"
+    }
+    new loginItem.LoginItem { app = "Vicinae" }
+    when (replaceSpotlight) {
+      // Free Cmd-Space for Vicinae: turn off Spotlight's shortcut (entry 64). A command because the setting is one
+      // entry in a dictionary that holds every macOS shortcut, and Resource.Defaults would replace all of it.
+      new Resource.Command {
+        name = "spotlight-shortcut-off"
+        check = "[ \"$(defaults export com.apple.symbolichotkeys - | plutil -extract AppleSymbolicHotKeys.64.enabled raw -o - - 2>/dev/null | sed 's/false/0/')\" = 0 ]"
+        apply = "defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 64 '<dict><key>enabled</key><false/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array></dict></dict>'"
+        undo = "defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 64 '<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>1048576</integer></array></dict></dict>'"
+        effects { "activate-settings" }
+      }
+    }
+  }
+}

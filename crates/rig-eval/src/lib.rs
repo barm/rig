@@ -21,6 +21,13 @@ pub const LIBRARY: &[(&str, &str)] = &[
     ("rig/macos/keyboard.pkl", include_str!("../../../pkl/macos/keyboard.pkl")),
     ("rig/macos/screenshots.pkl", include_str!("../../../pkl/macos/screenshots.pkl")),
     ("rig/apps/rectangle.pkl", include_str!("../../../pkl/apps/rectangle.pkl")),
+    ("rig/shell.pkl", include_str!("../../../pkl/shell.pkl")),
+    ("rig/macos/lockAtLogin.pkl", include_str!("../../../pkl/macos/lockAtLogin.pkl")),
+    ("rig/macos/loginItem.pkl", include_str!("../../../pkl/macos/loginItem.pkl")),
+    ("rig/macos/menuBarHostname.pkl", include_str!("../../../pkl/macos/menuBarHostname.pkl")),
+    ("rig/apps/antigravity.pkl", include_str!("../../../pkl/apps/antigravity.pkl")),
+    ("rig/apps/unnaturalScrollWheels.pkl", include_str!("../../../pkl/apps/unnaturalScrollWheels.pkl")),
+    ("rig/apps/vicinae.pkl", include_str!("../../../pkl/apps/vicinae.pkl")),
 ];
 
 /// Writes [LIBRARY] under `<state_dir>/pkl` (only files that differ) and returns that module path root. Files

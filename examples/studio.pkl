@@ -8,7 +8,13 @@ import "../pkl/macos/finder.pkl"
 import "../pkl/macos/input.pkl"
 import "../pkl/macos/keyboard.pkl"
 import "../pkl/macos/screenshots.pkl"
+import "../pkl/macos/lockAtLogin.pkl"
+import "../pkl/macos/menuBarHostname.pkl"
+import "../pkl/apps/antigravity.pkl"
 import "../pkl/apps/rectangle.pkl"
+import "../pkl/apps/unnaturalScrollWheels.pkl"
+import "../pkl/apps/vicinae.pkl"
+import "../pkl/shell.pkl"
 
 resources {
   new keyboard.Remap { keys { ["caps_lock"] = "left_control" } }
@@ -42,6 +48,16 @@ resources {
 
   // Creates the folder (macOS won't) and saves screenshots there; the Dock shows it next to Downloads.
   new screenshots.Screenshots { location = "~/Desktop/Screenshots"; showThumbnail = false }
+
+  // zsh, with your own aliases; more apps; the Mac's name in the menu bar.
+  new shell.Shell { aliases { ["gst"] = "git status" }; starship = "add_newline = false\n" }
+  new vicinae.Vicinae { replaceSpotlight = true }
+  new unnaturalScrollWheels.UnnaturalScrollWheels {}
+  new antigravity.Antigravity {}
+  new menuBarHostname.MenuBarHostname {}
+
+  // For a Mac that starts by itself: log in automatically, then lock the screen.
+  new lockAtLogin.LockAtLogin { user = "me" }
 
   // Anything without a module yet: a raw preference.
   new Resource.Defaults { domain = "com.apple.menuextra.clock"; key = "ShowSeconds"; value = true }

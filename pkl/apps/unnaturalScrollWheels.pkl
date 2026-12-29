@@ -1,0 +1,57 @@
+/// Traditional scrolling for mouse wheels only.
+module rig.apps.unnaturalScrollWheels
+
+import "../Resource.pkl"
+import "../macos/loginItem.pkl"
+
+/// [UnnaturalScrollWheels](https://github.com/ther0n/UnnaturalScrollWheels): scroll wheels scroll the traditional way
+/// while the trackpad keeps natural scrolling, plus a login item that starts it. It reads its settings at launch,
+/// and needs the Accessibility permission (System Settings → Privacy & Security → Accessibility), which macOS
+/// doesn't let a program grant.
+class UnnaturalScrollWheels extends Resource.Composite {
+  /// Reverse vertical wheel scrolling.
+  invertVertical: Boolean = true
+
+  /// Reverse horizontal wheel scrolling (tilt wheels, Shift-scroll).
+  invertHorizontal: Boolean = false
+
+  /// Scroll a fixed number of lines per wheel notch, without acceleration.
+  disableAcceleration: Boolean = true
+
+  /// Lines per notch when acceleration is off.
+  lines: Int(isBetween(1, 100)) = 3
+
+  /// Show its menu bar icon (its settings are reachable only from there).
+  showMenuBarIcon: Boolean = true
+
+  local domain = "com.theron.UnnaturalScrollWheels"
+  local function setting(k: String, v: Any): Resource.Defaults = (pref(domain, k, v)) {
+    dependsOn { "app:UnnaturalScrollWheels" }
+    effects { "relaunch:UnnaturalScrollWheels" }
+  }
+
+  children = new Listing {
+    new Resource.App {
+      name = "UnnaturalScrollWheels"
+      url = "https://github.com/ther0n/UnnaturalScrollWheels/releases/download/1.4.2/UnnaturalScrollWheels-1.4.2.dmg"
+      sha256 = "b75c3e5ebb13f94053e593d33f4e1019327d7cb60342214beae65aab7843eb88"
+      teamId = "VH8UL6UKQL"
+      version = "1.4.2"
+      // It has no updater of its own, so rig keeps it at this version.
+      updates = "pinned"
+    }
+    setting("InvertVerticalScroll", invertVertical)
+    setting("InvertHorizontalScroll", invertHorizontal)
+    setting("DisableScrollAccel", disableAcceleration)
+    setting("ScrollLines", lines)
+    setting("ShowMenuBarIcon", showMenuBarIcon)
+    // Its launch-at-login checkbox registers a helper from inside the app, which a preference can't do.
+    new loginItem.LoginItem { app = "UnnaturalScrollWheels" }
+  }
+}
+
+const local function pref(d: String, k: String, v: Any): Resource.Defaults = new {
+  domain = d
+  key = k
+  value = v
+}

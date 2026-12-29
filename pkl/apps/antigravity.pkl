@@ -1,0 +1,26 @@
+/// The Antigravity CLI.
+module rig.apps.antigravity
+
+import "../Resource.pkl"
+
+/// The [Antigravity](https://antigravity.google) CLI, `agy`, installed with Google's own installer into ~/.local/bin
+/// (on PATH through shell.pkl's `Shell`). The installer checks the download's SHA-512 against Google's release manifest, and
+/// `agy` updates itself after that, so there is no version to pin here: rig only installs it when it's missing.
+///
+/// The installer ends by running `agy install`, which sets up the shell environment. If that edits ~/.zshrc, the
+/// next `rig plan` shows it and `rig apply` puts your version back; ~/.local/bin is already on its PATH.
+class Antigravity extends Resource.Composite {
+  /// Where `agy` goes.
+  dir: String = "~/.local/bin"
+
+  local absDir = dir.replaceFirst("~", "$HOME")
+
+  children = new Listing {
+    new Resource.Command {
+      name = "antigravity-cli"
+      check = #"[ -x "\#(absDir)/agy" ]"#
+      apply = #"curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir "\#(absDir)""#
+      undo = #"rm -f "\#(absDir)/agy""#
+    }
+  }
+}

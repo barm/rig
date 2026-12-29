@@ -1,0 +1,56 @@
+/// The Mac's name in the menu bar.
+module rig.macos.menuBarHostname
+
+import "../Resource.pkl"
+import "loginItem.pkl"
+
+/// This Mac's name (`scutil --get LocalHostName`) in the menu bar, so a remote session says which Mac it is at a
+/// glance. macOS has no menu bar item for it, and the clock ignores custom formats, so this uses
+/// [SwiftBar](https://github.com/swiftbar/SwiftBar), which shows a script's output in the menu bar: the app, its
+/// plugin folder, a one-line plugin, and a login item that starts it. Open SwiftBar once after the first apply
+/// (or log out and in).
+class MenuBarHostname extends Resource.Composite {
+  /// SwiftBar's plugin folder. Other plugins can go here too.
+  pluginFolder: String = "~/Library/Application Support/SwiftBar/Plugins"
+
+  /// How often the plugin reruns, in SwiftBar's file-name form (`10s`, `1m`, `1h`).
+  refresh: String(matches(Regex("[0-9]+[smhd]"))) = "1m"
+
+  local folder = pluginFolder
+
+  children = new Listing {
+    new Resource.App {
+      name = "SwiftBar"
+      url = "https://github.com/swiftbar/SwiftBar/releases/download/v2.1.1/SwiftBar.v2.1.1.b597.zip"
+      sha256 = "fcdec490782d6587046304044951c63de49ac422fc63892a6fab2dd7bc70c0cd"
+      teamId = "X93LWC49WV"
+      version = "2.1.1"
+    }
+    new Resource.Directory { path = folder }
+    new Resource.Defaults {
+      domain = "com.ameba.SwiftBar"
+      key = "PluginDirectory"
+      value = folder
+      expandHome = true
+      dependsOn { "app:SwiftBar"; "directory:\(folder)" }
+      effects { "relaunch:SwiftBar" }
+    }
+    new Resource.File {
+      path = "\(folder)/hostname.\(refresh).sh"
+      mode = "755"
+      content = #"""
+        #!/bin/sh
+        # <swiftbar.hideAbout>true</swiftbar.hideAbout>
+        # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
+        # <swiftbar.hideLastUpdated>true</swiftbar.hideLastUpdated>
+        # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
+        scutil --get LocalHostName
+
+        """#
+      dependsOn { "directory:\(folder)" }
+    }
+    // SwiftBar's own launch-at-login switch registers with macOS from inside the app, which a preference
+    // can't do.
+    new loginItem.LoginItem { app = "SwiftBar" }
+  }
+}

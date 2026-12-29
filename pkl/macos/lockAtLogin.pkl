@@ -1,0 +1,53 @@
+/// Automatic login with a locked screen.
+module rig.macos.lockAtLogin
+
+import "../Resource.pkl"
+
+/// Autologin runs the user's session (and its unlocked keychain) after a restart, but the screen locks a few seconds
+/// after login.
+class LockAtLogin extends Resource.Composite {
+  /// The account macOS logs in by itself.
+  user: String
+
+  /// The LaunchAgent's label.
+  label: String = "local.lock-at-login"
+
+  local account = user
+  local agentLabel = label
+
+  children = new Listing {
+    // Autologin runs the session (services, unlocked keychain) but the screen locks a few seconds
+    // after login, so the keyboard meets a lock screen; Screen Sharing unlocks it with the account's
+    // password. Needs "Require password ... Immediately" in Lock Screen settings (set by hand).
+    new Resource.File {
+      path = "~/Library/LaunchAgents/\(agentLabel).plist"
+      content = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>Label</key><string>\(agentLabel)</string>
+          <key>ProgramArguments</key>
+          <array><string>/bin/sh</string><string>-c</string><string>sleep 5; /usr/bin/pmset displaysleepnow</string></array>
+          <key>RunAtLoad</key><true/>
+        </dict>
+        </plist>
+
+        """
+    }
+
+    // The two settings lock-at-login relies on. Both need the account password: rig asks for it to
+    // set the screen lock; autologin also needs root, so rig only checks it and says where to fix it.
+    new Resource.Command {
+      name = "autologin-\(account)"
+      check = "[ \"$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null)\" = \(account) ]"
+      apply = "echo 'Turn on: System Settings > Users & Groups > Automatically log in as: \(account)' >&2; exit 1"
+    }
+    new Resource.Command {
+      name = "screen-lock-immediate"
+      check = "sysadminctl -screenLock status 2>&1 | grep -q 'is immediate'"
+      apply = "sysadminctl -screenLock immediate -password -"
+      password = true
+    }
+  }
+}
