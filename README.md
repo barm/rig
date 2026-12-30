@@ -54,6 +54,7 @@ Imported as `modulepath:/rig/...`; the options are documented in each file.
 |---|---|
 | `macos/dock`, `finder`, `input`, `keyboard`, `screenshots` | macOS's own settings |
 | `macos/loginItem` | open an app at every login |
+| `macos/wallpaper` | the desktop picture |
 | `macos/lockAtLogin` | log in automatically, then lock the screen |
 | `macos/menuBarHostname` | the Mac's name in the menu bar, through SwiftBar |
 | `shell` | `~/.zshrc` with plugins, aliases and a starship prompt |

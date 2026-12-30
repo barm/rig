@@ -10,6 +10,7 @@ import "../pkl/macos/keyboard.pkl"
 import "../pkl/macos/screenshots.pkl"
 import "../pkl/macos/lockAtLogin.pkl"
 import "../pkl/macos/menuBarHostname.pkl"
+import "../pkl/macos/wallpaper.pkl"
 import "../pkl/apps/antigravity.pkl"
 import "../pkl/apps/rectangle.pkl"
 import "../pkl/apps/unnaturalScrollWheels.pkl"
@@ -55,6 +56,8 @@ resources {
   new unnaturalScrollWheels.UnnaturalScrollWheels {}
   new antigravity.Antigravity {}
   new menuBarHostname.MenuBarHostname {}
+
+  new wallpaper.Wallpaper { picture = "/System/Library/Desktop Pictures/Mac Blue.heic" }
 
   // For a Mac that starts by itself: log in automatically, then lock the screen.
   new lockAtLogin.LockAtLogin { user = "me" }

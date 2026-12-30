@@ -1,0 +1,40 @@
+/// The desktop picture.
+module rig.macos.wallpaper
+
+import "../Resource.pkl"
+
+/// One picture on every display that is connected when rig runs. macOS remembers it per display, so a display that is
+/// connected later shows up as a change in the next `rig plan`. Without a display there is nothing to do.
+///
+/// Removing it leaves the picture as it is.
+class Wallpaper extends Resource.Composite {
+  /// An image file, e.g. `"/System/Library/Desktop Pictures/Mac Blue.heic"`. `~/` means the home directory.
+  picture: String(startsWith("/") || startsWith("~/"))
+
+  local quoted = "'" + picture.replaceAll("'", #"'\''"#) + "'"
+
+  // Exits 0 if every display shows the picture; with "set" it sets it first. macOS answers with the picture from
+  // before for a moment, so setting and checking are separate runs.
+  local function script(arguments: String): String = #"""
+    /usr/bin/osascript -l JavaScript - \#(quoted) \#(arguments) <<'EOF' >/dev/null
+    ObjC.import("AppKit");
+    function run([picture, set]) {
+      const path = ObjC.unwrap($(picture).stringByExpandingTildeInPath);
+      if (!$.NSFileManager.defaultManager.fileExistsAtPath(path)) throw new Error("no such picture: " + path);
+      const workspace = $.NSWorkspace.sharedWorkspace;
+      for (const screen of ObjC.unwrap($.NSScreen.screens)) {
+        if (set) workspace.setDesktopImageURLForScreenOptionsError($.NSURL.fileURLWithPath(path), screen, $(), null);
+        else if (ObjC.unwrap(workspace.desktopImageURLForScreen(screen).path) !== path) throw new Error("another picture");
+      }
+    }
+    EOF
+    """#
+
+  children = new Listing {
+    new Resource.Command {
+      name = "wallpaper"
+      check = script("")
+      apply = script("set") + "\nsleep 4"
+    }
+  }
+}

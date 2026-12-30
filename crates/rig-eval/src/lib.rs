@@ -25,6 +25,7 @@ pub const LIBRARY: &[(&str, &str)] = &[
     ("rig/macos/lockAtLogin.pkl", include_str!("../../../pkl/macos/lockAtLogin.pkl")),
     ("rig/macos/loginItem.pkl", include_str!("../../../pkl/macos/loginItem.pkl")),
     ("rig/macos/menuBarHostname.pkl", include_str!("../../../pkl/macos/menuBarHostname.pkl")),
+    ("rig/macos/wallpaper.pkl", include_str!("../../../pkl/macos/wallpaper.pkl")),
     ("rig/apps/antigravity.pkl", include_str!("../../../pkl/apps/antigravity.pkl")),
     ("rig/apps/unnaturalScrollWheels.pkl", include_str!("../../../pkl/apps/unnaturalScrollWheels.pkl")),
     ("rig/apps/vicinae.pkl", include_str!("../../../pkl/apps/vicinae.pkl")),
