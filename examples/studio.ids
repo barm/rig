@@ -42,6 +42,7 @@ directory:~/Library/Application Support/SwiftBar/Plugins
 defaults:com.ameba.SwiftBar:PluginDirectory
 file:~/Library/Application Support/SwiftBar/Plugins/hostname.1m.sh
 file:~/Library/LaunchAgents/local.swiftbar.login.plist
+command:wallpaper
 file:~/Library/LaunchAgents/local.lock-at-login.plist
 command:autologin-me
 command:screen-lock-immediate
